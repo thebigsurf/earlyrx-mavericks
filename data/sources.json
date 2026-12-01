@@ -1,0 +1,64 @@
+{
+  "files": {
+    "catalogue.csv": {
+      "kind": "simulated",
+      "note": "Real Indian medicine brands and strengths; aliases and grouping written for the demo."
+    },
+    "pincodes.csv": {
+      "kind": "simulated",
+      "note": "Real Mumbai pin codes; centroids and populations approximate."
+    },
+    "localities.csv": {
+      "kind": "simulated",
+      "note": "Real place names; household counts estimated."
+    },
+    "chemists.csv": {
+      "kind": "simulated",
+      "note": "Fictional shops."
+    },
+    "distributor.json": {
+      "kind": "simulated",
+      "note": "Fictional distributor."
+    },
+    "asha.csv": {
+      "kind": "simulated",
+      "note": "Fictional ASHA workers, first names only."
+    },
+    "history.csv": {
+      "kind": "simulated",
+      "note": "Generated 90-day order history."
+    },
+    "groups.json": {
+      "kind": "simulated",
+      "note": "Medicine groups defined for the demo."
+    },
+    "demo_inbox.json": {
+      "kind": "simulated",
+      "note": "Recorded and written demo messages."
+    },
+    "real/idsp_outbreaks_mh.csv": {
+      "kind": "real",
+      "source": "IDSP weekly outbreak reports (MoHFW), compiled as the EpiClim dataset (Zenodo, DOI 10.5281/zenodo.14580510; arXiv 2501.18602)",
+      "license": "CC BY 4.0 (Zenodo record also lists MIT); credit the EpiClim authors and IDSP",
+      "note": "1,195 Maharashtra outbreak reports, 2009-2022. Used for season context on alerts."
+    },
+    "real/medicine_match.csv": {
+      "kind": "real",
+      "source": "A-Z Indian Medicine Dataset (github.com/junioralive/Indian-Medicine-Dataset)",
+      "license": "MIT",
+      "note": "72 of 160 catalogue brands matched exactly: maker, MRP, pack, composition."
+    },
+    "real/pincode_offices.csv": {
+      "kind": "real",
+      "source": "India Post All India Pincode Directory (via github.com/dropdevrahul/pincodes-india)",
+      "license": "MIT repo; GODL data",
+      "note": "Post offices and coordinates for the 20 demo pin codes."
+    },
+    "real/jan_aushadhi.csv": {
+      "kind": "real",
+      "source": "Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP, PMBI) product portfolio list: drug code, generic name, unit size, MRP. Copied by hand from the list as republished in April 2025 (gpvdspharma.com); drug codes match PMBI's own Oct 2015 price list on pmbi.co.in",
+      "license": "Government of India price list, public information",
+      "note": "48 generics that share a salt with our catalogue. 7 are near matches (capsule for tablet, or the 20.5 g WHO ORS). Check MRPs on janaushadhi.gov.in before quoting them to a patient."
+    }
+  }
+}

@@ -1,0 +1,22 @@
+# Never ship secrets or local environments into the image.
+.git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+# Rebuilt inside the image.
+frontend/dist
+frontend/tsconfig.tsbuildinfo
+# Runtime state is created fresh in each container (backend/.cache IS shipped when present: pre-warmed answers).
+backend/.state
+backend/tests
+# Not needed at runtime.
+docs
+*.log

@@ -1,0 +1,1196 @@
+year,month,day,week,district,disease,cases,deaths,lat,lng
+2009,7,23,40th week,Akola,Acute Diarrhoeal Disease,45,1.0,20.76181225,77.19211567
+2009,8,31,38th week,Nashik,Dengue,39,0.0,20.0112475,73.7902364
+2009,9,12,38th week,Nashik,Malaria,34,1.0,20.0112475,73.7902364
+2009,9,15,38th week,Nashik,Dengue,57,0.0,20.0112475,73.7902364
+2009,9,30,40th week,Thane,Acute Diarrhoeal Disease,13,0.0,19.1943294,72.9701779
+2009,10,3,40th week,Akola,Acute Diarrhoeal Disease,38,0.0,20.76181225,77.19211567
+2009,11,22,50th week,Ratnagiri,Chikungunya,6,0.0,17.2826079,73.4569787
+2009,12,1,49th week,Dhule,Acute Diarrhoeal Disease,155,0.0,21.13170235,74.48990147
+2009,12,9,50th week,Ratnagiri,Malaria,20,2.0,17.2826079,73.4569787
+2009,12,17,52nd week,Kolhapur,Acute Diarrhoeal Disease,80,0.0,16.7028412,74.2405329
+2009,12,28,1st week,Ratnagiri,Cholera,32,,17.2826079,73.4569787
+2009,12,29,1st week,Osmanabad,Acute Diarrhoeal Disease,23,,18.16984395,76.11796321
+2009,12,30,2nd week,Sangli,Acute Diarrhoeal Disease,113,,17.1726928,74.58676543
+2010,1,1,33rd week,Beed,Acute Diarrhoeal Disease,28,1.0,18.9918442,75.909784
+2010,1,13,4th week,Beed,Dengue,90,,18.9918442,75.909784
+2010,2,6,7th week,Dhule,Malaria,24,,21.13170235,74.48990147
+2010,2,9,6th week,Ratnagiri,Acute Diarrhoeal Disease,14,,17.2826079,73.4569787
+2010,2,15,11th week,Thane,Chikungunya,61,,19.1943294,72.9701779
+2010,2,25,10th week,Nagpur,Acute Diarrhoeal Disease,81,,21.1498134,79.0820556
+2010,2,28,10th week,Sholapur,Cholera,218,,17.6912883,75.8841635
+2010,3,5,13th week,Pune,Acute Diarrhoeal Disease,131,,18.521428,73.8544541
+2010,3,7,10th week,Nanded,Acute Diarrhoeal Disease,20,,19.09400875,77.48319215
+2010,3,10,42nd week,Nagpur,Acute Diarrhoeal Disease,115,,21.1498134,79.0820556
+2010,4,1,15th week,Jalgaon,Acute Diarrhoeal Disease,7,2.0,20.84288265,75.52612464
+2010,4,13,16th week,Beed,Dengue,22,,18.9918442,75.909784
+2010,4,16,16th week,Beed,Acute Diarrhoeal Disease,29,,18.9918442,75.909784
+2010,4,22,17th week,Ratnagiri,Acute Diarrhoeal Disease,36,,17.2826079,73.4569787
+2010,4,30,18th week,Akola,Acute Diarrhoeal Disease,26,1.0,20.76181225,77.19211567
+2010,4,30,20th week,Akola,Acute Diarrhoeal Disease,28,1.0,20.76181225,77.19211567
+2010,5,5,19th week,Nanded,Acute Diarrhoeal Disease,18,,19.09400875,77.48319215
+2010,5,14,20th week,Nashik,Acute Diarrhoeal Disease,102,,20.0112475,73.7902364
+2010,6,3,24th week,Akola,Acute Diarrhoeal Disease,15,,20.76181225,77.19211567
+2010,6,5,23rd week,Nashik,Acute Diarrhoeal Disease,126,,20.0112475,73.7902364
+2010,6,17,26th week,Nashik,Acute Diarrhoeal Disease,235,,20.0112475,73.7902364
+2010,6,21,27th week,Hingoli,Acute Diarrhoeal Disease,17,,19.54140965,77.17376601
+2010,6,26,26th week,Jalna,Acute Diarrhoeal Disease,19,,19.91883295,75.87085986
+2010,6,28,27th week,Jalna,Acute Diarrhoeal Disease,10,,19.91883295,75.87085986
+2010,6,29,27th week,Nashik,Malaria,24,,20.0112475,73.7902364
+2010,7,2,27th week,Raigad,Acute Diarrhoeal Disease,12,,18.4928092,73.13807095
+2010,7,3,27th week,Ratnagiri,Acute Diarrhoeal Disease,44,,17.2826079,73.4569787
+2010,7,4,38th week,Thane,Acute Diarrhoeal Disease,25,,19.1943294,72.9701779
+2010,7,8,28th week,Akola,Acute Diarrhoeal Disease,59,,20.76181225,77.19211567
+2010,7,9,28th week,Parbhani,Acute Diarrhoeal Disease,61,,19.29031365,76.60290343
+2010,7,12,28th week,Jalna,Acute Diarrhoeal Disease,13,,19.91883295,75.87085986
+2010,7,13,28th week,Beed,Acute Diarrhoeal Disease,29,,18.9918442,75.909784
+2010,7,13,29th week,Beed,Acute Diarrhoeal Disease,29,,18.9918442,75.909784
+2010,7,18,31st week,Parbhani,Acute Diarrhoeal Disease,31,,19.29031365,76.60290343
+2010,7,19,30th week,Parbhani,Acute Diarrhoeal Disease,39,,19.29031365,76.60290343
+2010,7,24,31st week,Jalna,Acute Diarrhoeal Disease,35,,19.91883295,75.87085986
+2010,8,1,34th week,Parbhani,Acute Diarrhoeal Disease,33,,19.29031365,76.60290343
+2010,9,9,39th week,Ratnagiri,Acute Diarrhoeal Disease,7,2.0,17.2826079,73.4569787
+2010,9,11,38th week,Thane,Acute Diarrhoeal Disease,41,1.0,19.1943294,72.9701779
+2010,9,12,38th week,Dhule,Acute Diarrhoeal Disease,20,1.0,21.13170235,74.48990147
+2010,9,30,41st week,Solapur,Malaria,21,,17.84990665,75.27632027
+2010,10,7,42nd week,Raigad,Acute Diarrhoeal Disease,12,,18.4928092,73.13807095
+2010,10,9,43rd week,Dhule,Malaria,53,1.0,21.13170235,74.48990147
+2010,10,18,44th week,Nashik,Acute Diarrhoeal Disease,76,,20.0112475,73.7902364
+2010,10,22,44th week,Thane,Acute Diarrhoeal Disease,38,,19.1943294,72.9701779
+2010,10,25,46th week,Beed,Chikungunya,168,,18.9918442,75.909784
+2010,10,29,47th week,Thane,Acute Diarrhoeal Disease,42,,19.1943294,72.9701779
+2010,11,5,46th week,Kolhapur,Acute Diarrhoeal Disease,35,,16.7028412,74.2405329
+2010,11,8,47th week,Dhule,Malaria,13,,21.13170235,74.48990147
+2010,11,17,48th week,Ratnagiri,Dengue/Chikungunya,24,0.0,17.2826079,73.4569787
+2010,12,31,2nd week,Thane,Acute Diarrhoeal Disease,17,0.0,19.1943294,72.9701779
+2011,2,23,10th week,Sindhudurg,Dengue,10,0.0,16.1357193,73.6522086
+2011,4,6,15th week,Dhule,Chikungunya,7,0.0,21.13170235,74.48990147
+2011,4,9,17th week,Kolhapur,Acute Diarrhoeal Disease,32,0.0,16.7028412,74.2405329
+2011,4,17,16th week,Nashik,Malaria,61,1.0,20.0112475,73.7902364
+2011,4,18,16th week,Thane,Cholera,17,0.0,19.1943294,72.9701779
+2011,5,2,20th week,Thane,Malaria,20,0.0,19.1943294,72.9701779
+2011,5,9,20th week,Nashik,Acute Diarrhoeal Disease,57,0.0,20.0112475,73.7902364
+2011,5,10,20th week,Sindhudurg,Dengue,5,0.0,16.1357193,73.6522086
+2011,5,13,20th week,Nashik,Chikungunya,53,0.0,20.0112475,73.7902364
+2011,5,20,20th week,Ahmednagar,Malaria,30,0.0,19.1627725,74.8580243
+2011,5,26,22nd week,Pune,Acute Diarrhoeal Disease,141,0.0,18.521428,73.8544541
+2011,5,28,21st week,Thane,Malaria,17,0.0,19.1943294,72.9701779
+2011,6,1,22nd week,Ratnagiri,Acute Diarrhoeal Disease,27,0.0,17.2826079,73.4569787
+2011,6,5,23rd week,Nashik,Acute Diarrhoeal Disease,126,0.0,20.0112475,73.7902364
+2011,6,7,25th week,Latur,Acute Diarrhoeal Disease,78,,18.35159075,76.75542361
+2011,6,7,25th week,Latur,Acute Diarrhoeal Disease,78,0.0,18.35159075,76.75542361
+2011,6,7,26th week,Latur,Acute Diarrhoeal Disease,81,0.0,18.35159075,76.75542361
+2011,6,10,24th week,Ratnagiri,Acute Diarrhoeal Disease,61,0.0,17.2826079,73.4569787
+2011,6,15,24th week,Thane,Acute Diarrhoeal Disease,37,0.0,19.1943294,72.9701779
+2011,6,18,25th week,Wardha,Acute Encephalitis Syndrome,6,,20.82562315,78.6131455
+2011,6,18,25th week,Wardha,Acute Encephalitis Syndrome,6,1.0,20.82562315,78.6131455
+2011,6,20,26th week,Pune,Acute Diarrhoeal Disease,311,0.0,18.521428,73.8544541
+2011,6,23,26th week,Wardha,Acute Encephalitis Syndrome,3,1.0,20.82562315,78.6131455
+2011,7,4,29th week,Thane,Dengue,11,0.0,19.1943294,72.9701779
+2011,7,6,29th week,Thane,Dengue,32,0.0,19.1943294,72.9701779
+2011,7,11,29th week,Raigad,Cholera,67,0.0,18.4928092,73.13807095
+2011,7,11,30th week,Raigad,Acute Diarrhoeal Disease,101,0.0,18.4928092,73.13807095
+2011,7,11,30th week,Raigad,Cholera,94,0.0,18.4928092,73.13807095
+2011,7,11,34th week,Raigad,Acute Diarrhoeal Disease,101,0.0,18.4928092,73.13807095
+2011,7,13,28th week,Ratnagiri,Malaria,50,0.0,17.2826079,73.4569787
+2011,7,15,28th week,Thane,Acute Diarrhoeal Disease,12,0.0,19.1943294,72.9701779
+2011,7,17,28th week,Thane,Acute Diarrhoeal Disease,33,0.0,19.1943294,72.9701779
+2011,7,20,32nd week,Yavatmal,Acute Diarrhoeal Disease,3,1.0,20.32570375,78.11691397
+2011,7,22,33rd week,Jalgaon,Malaria,11,0.0,20.84288265,75.52612464
+2011,7,22,30th week,Pune,Cholera,46,0.0,18.521428,73.8544541
+2011,7,25,31st week,Wardha,Chikungunya,10,1.0,20.82562315,78.6131455
+2011,7,26,31st week,Nashik,Dengue,2,1.0,20.0112475,73.7902364
+2011,7,27,30th week,Akola,Malaria,41,0.0,20.76181225,77.19211567
+2011,7,27,32nd week,Sholapur,Acute Diarrhoeal Disease,11,0.0,17.6912883,75.8841635
+2011,7,29,30th week,Jalna,Acute Diarrhoeal Disease,29,0.0,19.91883295,75.87085986
+2011,8,5,36th week,Nanded,Acute Diarrhoeal Disease,73,0.0,19.09400875,77.48319215
+2011,8,5,32nd week,Raigad,Acute Diarrhoeal Disease,29,0.0,18.4928092,73.13807095
+2011,8,6,32nd week,Jalna,Malaria,14,1.0,19.91883295,75.87085986
+2011,8,8,33rd week,Akola,Acute Diarrhoeal Disease,17,0.0,20.76181225,77.19211567
+2011,8,8,36th week,Nanded,Acute Diarrhoeal Disease,10,0.0,19.09400875,77.48319215
+2011,8,9,36th week,Nagpur,Acute Encephalitis Syndrome,2,2.0,21.1498134,79.0820556
+2011,8,9,34th week,Nashik,Chikungunya,22,0.0,20.0112475,73.7902364
+2011,8,13,40th week,Gadchiroli,Chikungunya,72,0.0,19.75907035,80.16228073
+2011,8,15,35th week,Parbhani,Chikungunya,57,0.0,19.29031365,76.60290343
+2011,8,22,36th week,Nashik,Chikungunya,19,0.0,20.0112475,73.7902364
+2011,8,27,38th week,Pune,Dengue,11,1.0,18.521428,73.8544541
+2011,8,27,39th week,Pune,Dengue,11,1.0,18.521428,73.8544541
+2011,8,29,36th week,Pune,Cholera,7,1.0,18.521428,73.8544541
+2011,9,3,36th week,Jalna,Dengue,20,0.0,19.91883295,75.87085986
+2011,9,14,38th week,Nashik,Acute Diarrhoeal Disease,31,0.0,20.0112475,73.7902364
+2011,9,14,39th week,Nashik,Acute Diarrhoeal Disease,31,0.0,20.0112475,73.7902364
+2011,9,21,39th week,Beed,Chikungunya,174,0.0,18.9918442,75.909784
+2011,9,23,41st week,Osmanabad,Chikungunya,26,0.0,18.16984395,76.11796321
+2011,9,26,43rd week,Akola,Chikungunya,98,1.0,20.76181225,77.19211567
+2011,9,26,39th week,Thane,Acute Diarrhoeal Disease,11,0.0,19.1943294,72.9701779
+2011,10,2,45th week,Ahmednagar,Chikungunya,219,0.0,19.1627725,74.8580243
+2011,10,7,40th week,Osmanabad,Chikungunya,26,0.0,18.16984395,76.11796321
+2011,10,10,45th week,Ahmednagar,Chikungunya,167,0.0,19.1627725,74.8580243
+2011,10,13,45th week,Beed,Dengue,19,1.0,18.9918442,75.909784
+2011,10,15,42nd week,Osmanabad,Acute Diarrhoeal Disease,27,0.0,18.16984395,76.11796321
+2011,10,15,42nd week,Raigad,Acute Diarrhoeal Disease,89,0.0,18.4928092,73.13807095
+2011,10,17,44th week,Nashik,Chikungunya,17,0.0,20.0112475,73.7902364
+2011,10,18,45th week,Beed,Chikungunya,188,0.0,18.9918442,75.909784
+2011,10,22,44th week,Nashik,Acute Diarrhoeal Disease,117,0.0,20.0112475,73.7902364
+2011,10,31,45th week,Ahmednagar,Chikungunya,31,0.0,19.1627725,74.8580243
+2011,10,31,45th week,Nashik,Chikungunya,15,0.0,20.0112475,73.7902364
+2011,11,4,46th week,Ahmednagar,Dengue,10,0.0,19.1627725,74.8580243
+2011,11,16,50th week,Thane,Malaria,124,0.0,19.1943294,72.9701779
+2011,11,18,51st week,Washim,Chikungunya,7,0.0,20.28741775,77.2369655
+2011,11,21,50th week,Nashik,Chikungunya,17,0.0,20.0112475,73.7902364
+2011,11,22,47th week,Gadchiroli,Malaria,40,1.0,19.75907035,80.16228073
+2011,11,23,50th week,Ahmednagar,Dengue,9,0.0,19.1627725,74.8580243
+2011,11,28,49th week,Jalgaon,Chikungunya,24,0.0,20.84288265,75.52612464
+2011,12,4,50th week,Raigad,Acute Diarrhoeal Disease,27,0.0,18.4928092,73.13807095
+2011,12,7,50th week,Raigad,Dengue,47,1.0,18.4928092,73.13807095
+2011,12,9,50th week,Nashik,Dengue,6,1.0,20.0112475,73.7902364
+2011,12,20,2nd week,Pune,Dengue,17,,18.521428,73.8544541
+2011,12,20,4th week,Pune,Dengue,17,,18.521428,73.8544541
+2012,2,15,8th week,Raigad,Acute Diarrhoeal Disease,18,1.0,18.4928092,73.13807095
+2012,2,18,12th week,Nanded,Acute Diarrhoeal Disease,23,,19.09400875,77.48319215
+2012,3,6,12th week,Sangli,Dengue,71,,17.1726928,74.58676543
+2012,3,6,11th week,Satara,Acute Diarrhoeal Disease,104,,17.63612885,74.29827808
+2012,3,11,11th week,Beed,Acute Diarrhoeal Disease,54,,18.9918442,75.909784
+2012,3,27,13th week,Nashik,Acute Diarrhoeal Disease,90,,20.0112475,73.7902364
+2012,3,29,13th week,Dhule,Acute Diarrhoeal Disease,21,,21.13170235,74.48990147
+2012,4,6,20th week,Sholapur,Dengue,65,,17.6912883,75.8841635
+2012,4,15,18th week,Beed,Chikungunya,18,,18.9918442,75.909784
+2012,4,15,17th week,Jalgaon,Acute Diarrhoeal Disease,40,2.0,20.84288265,75.52612464
+2012,4,20,19th week,Nashik,Dengue,16,,20.0112475,73.7902364
+2012,4,23,18th week,Satara,Acute Diarrhoeal Disease,26,,17.63612885,74.29827808
+2012,4,25,21st week,Sangli,Chikungunya,14,,17.1726928,74.58676543
+2012,4,30,19th week,Satara,Acute Diarrhoeal Disease,141,,17.63612885,74.29827808
+2012,5,1,18th week,Yavatmal,Acute Diarrhoeal Disease,19,,20.32570375,78.11691397
+2012,5,1,19th week,Yavatmal,Cholera,62,,20.32570375,78.11691397
+2012,5,2,20th week,Chandrapur,Dengue,50,,20.0967555,79.50454752
+2012,5,3,21st week,Ahmednagar,Chikungunya,20,,19.1627725,74.8580243
+2012,5,3,19th week,Amravati,Acute Diarrhoeal Disease,41,,20.9521098,77.7333168
+2012,5,4,20th week,Sangli,Acute Diarrhoeal Disease,91,,17.1726928,74.58676543
+2012,5,7,19th week,Bhandara,Dengue,18,2.0,21.12304765,79.79390882
+2012,5,7,21st week,Pune,Dengue,6,1.0,18.521428,73.8544541
+2012,5,8,20th week,Raigad,Dengue,167,,18.4928092,73.13807095
+2012,5,11,20th week,Amravati,Acute Diarrhoeal Disease,38,,20.9521098,77.7333168
+2012,5,11,21st week,Amravati,Acute Diarrhoeal Disease,43,,20.9521098,77.7333168
+2012,5,13,21st week,Gadchiroli,Dengue,7,,19.75907035,80.16228073
+2012,5,13,21st week,Sangli,Acute Diarrhoeal Disease,26,,17.1726928,74.58676543
+2012,5,15,22nd week,Dhule,Cholera,26,,21.13170235,74.48990147
+2012,5,19,22nd week,Raigad,Dengue,23,,18.4928092,73.13807095
+2012,5,28,27th week,Bhandara,Dengue,69,2.0,21.12304765,79.79390882
+2012,6,4,23rd week,Amravati,Acute Diarrhoeal Disease,26,,20.9521098,77.7333168
+2012,6,4,31st week,Amravati,Acute Diarrhoeal Disease,26,,20.9521098,77.7333168
+2012,6,6,23rd week,Jalgaon,Acute Diarrhoeal Disease,43,,20.84288265,75.52612464
+2012,6,7,24th week,Raigad,Dengue,29,,18.4928092,73.13807095
+2012,6,15,27th week,Nashik,Acute Diarrhoeal Disease,82,,20.0112475,73.7902364
+2012,6,18,26th week,Thane,Dengue,11,1.0,19.1943294,72.9701779
+2012,6,20,26th week,Raigad,Dengue,11,,18.4928092,73.13807095
+2012,6,22,27th week,Ahmednagar,Malaria,159,,19.1627725,74.8580243
+2012,6,22,28th week,Ahmednagar,Acute Diarrhoeal Disease,15,,19.1627725,74.8580243
+2012,6,24,26th week,Kolhapur,Acute Diarrhoeal Disease,196,,16.7028412,74.2405329
+2012,6,25,27th week,Jalna,Acute Diarrhoeal Disease,50,,19.91883295,75.87085986
+2012,6,27,27th week,Amravati,Acute Diarrhoeal Disease,30,,20.9521098,77.7333168
+2012,6,29,28th week,Ahmednagar,Acute Diarrhoeal Disease,17,,19.1627725,74.8580243
+2012,7,3,37th week,Thane,Malaria,87,,19.1943294,72.9701779
+2012,7,7,28th week,Raigad,Acute Diarrhoeal Disease,59,,18.4928092,73.13807095
+2012,7,7,37th week,Thane,Acute Diarrhoeal Disease,26,,19.1943294,72.9701779
+2012,7,9,37th week,Kolhapur,Acute Diarrhoeal Disease,45,,16.7028412,74.2405329
+2012,7,10,28th week,Gadchiroli,Acute Diarrhoeal Disease,25,1.0,19.75907035,80.16228073
+2012,7,11,29th week,Nandurbar,Acute Diarrhoeal Disease,51,,21.51450155,74.54070115
+2012,7,11,29th week,Wardha,Acute Diarrhoeal Disease,43,,20.82562315,78.6131455
+2012,7,16,29th week,Dhule,Acute Diarrhoeal Disease,30,,21.13170235,74.48990147
+2012,7,16,37th week,Kolhapur,Dengue,20,,16.7028412,74.2405329
+2012,7,17,30th week,Parbhani,Cholera,174,1.0,19.29031365,76.60290343
+2012,7,18,29th week,Akola,Cholera,47,,20.76181225,77.19211567
+2012,7,21,33rd week,Latur,Acute Diarrhoeal Disease,57,,18.35159075,76.75542361
+2012,7,25,37th week,Kolhapur,Acute Diarrhoeal Disease,28,,16.7028412,74.2405329
+2012,7,29,31st week,Nanded,Acute Diarrhoeal Disease,27,,19.09400875,77.48319215
+2012,7,30,33rd week,Bhandara,Acute Diarrhoeal Disease,23,,21.12304765,79.79390882
+2012,7,30,31st week,Thane,Acute Diarrhoeal Disease,20,,19.1943294,72.9701779
+2012,7,31,34th week,Raigad,Malaria,49,,18.4928092,73.13807095
+2012,8,2,32nd week,Gadchiroli,Acute Diarrhoeal Disease,69,,19.75907035,80.16228073
+2012,8,3,37th week,Buldhana,Acute Diarrhoeal Disease,22,,20.562845,76.40869861
+2012,8,4,33rd week,Nanded,Acute Diarrhoeal Disease,20,,19.09400875,77.48319215
+2012,8,4,35th week,Nanded,Acute Diarrhoeal Disease,20,,19.09400875,77.48319215
+2012,8,10,42nd week,Thane,Dengue,18,,19.1943294,72.9701779
+2012,8,16,34th week,Beed,Chikungunya,68,,18.9918442,75.909784
+2012,8,19,34th week,Nandurbar,Cholera,18,,21.51450155,74.54070115
+2012,8,20,34th week,Jalna,Acute Diarrhoeal Disease,24,,19.91883295,75.87085986
+2012,8,24,35th week,Nanded,Acute Diarrhoeal Disease,204,,19.09400875,77.48319215
+2012,8,26,35th week,Bhandara,Acute Diarrhoeal Disease,12,1.0,21.12304765,79.79390882
+2012,8,27,36th week,Nagpur,Acute Diarrhoeal Disease,40,,21.1498134,79.0820556
+2012,8,27,36th week,Nagpur,Cholera,161,,21.1498134,79.0820556
+2012,8,27,37th week,Nanded,Acute Diarrhoeal Disease,25,,19.09400875,77.48319215
+2012,8,28,35th week,Beed,Chikungunya,13,,18.9918442,75.909784
+2012,8,28,37th week,Parbhani,Acute Diarrhoeal Disease,14,,19.29031365,76.60290343
+2012,8,29,37th week,Jalgaon,Dengue,130,,20.84288265,75.52612464
+2012,8,31,35th week,Gondia,Acute Diarrhoeal Disease,172,,21.455228,80.1962729
+2012,9,10,38th week,Beed,Chikungunya,17,,18.9918442,75.909784
+2012,9,10,39th week,Osmanabad,Dengue,35,,18.16984395,76.11796321
+2012,9,13,50th week,Thane,Malaria,10,1.0,19.1943294,72.9701779
+2012,9,14,38th week,Beed,Dengue,32,,18.9918442,75.909784
+2012,9,19,39th week,Ratnagiri,Acute Diarrhoeal Disease,22,,17.2826079,73.4569787
+2012,9,21,42nd week,Ahmednagar,Dengue,37,,19.1627725,74.8580243
+2012,9,22,41st week,Ahmednagar,Dengue,283,,19.1627725,74.8580243
+2012,9,28,40th week,Nashik,Acute Diarrhoeal Disease,46,,20.0112475,73.7902364
+2012,9,29,41st week,Beed,Dengue,15,,18.9918442,75.909784
+2012,10,1,41st week,Bhandara,Acute Diarrhoeal Disease,50,,21.12304765,79.79390882
+2012,10,1,41st week,Jalgaon,Dengue,32,,20.84288265,75.52612464
+2012,10,1,51st week,Thane,Dengue,10,1.0,19.1943294,72.9701779
+2012,10,7,44th week,Ratnagiri,Chikungunya,122,,17.2826079,73.4569787
+2012,10,9,43rd week,Ahmednagar,Acute Diarrhoeal Disease,93,,19.1627725,74.8580243
+2012,10,9,41st week,Nashik,Acute Diarrhoeal Disease,12,,20.0112475,73.7902364
+2012,10,12,42nd week,Aurangabad,Dengue,63,1.0,19.877263,75.3390241
+2012,10,12,42nd week,Dhule,Dengue,10,,21.13170235,74.48990147
+2012,10,12,42nd week,Ratnagiri,Acute Diarrhoeal Disease,15,,17.2826079,73.4569787
+2012,10,14,50th week,Thane,Malaria,9,1.0,19.1943294,72.9701779
+2012,10,17,42nd week,Gadchiroli,Acute Diarrhoeal Disease,25,,19.75907035,80.16228073
+2012,10,21,46th week,Aurangabad,Dengue,22,,19.877263,75.3390241
+2012,10,22,44th week,Beed,Dengue,33,,18.9918442,75.909784
+2012,10,22,49th week,Osmanabad,Dengue,16,1.0,18.16984395,76.11796321
+2012,10,22,45th week,Satara,Acute Diarrhoeal Disease,18,,17.63612885,74.29827808
+2012,10,24,45th week,Ratnagiri,Dengue,30,,17.2826079,73.4569787
+2012,10,25,44th week,Beed,Dengue,14,1.0,18.9918442,75.909784
+2012,10,25,44th week,Beed,Chikungunya,18,1.0,18.9918442,75.909784
+2012,10,29,44th week,Dhule,Dengue,31,,21.13170235,74.48990147
+2012,10,30,44th week,Thane,Acute Diarrhoeal Disease,18,,19.1943294,72.9701779
+2012,11,3,46th week,Beed,Dengue,10,,18.9918442,75.909784
+2012,11,5,45th week,Dhule,Dengue,23,,21.13170235,74.48990147
+2012,11,6,45th week,Thane,Dengue,25,1.0,19.1943294,72.9701779
+2012,11,7,46th week,Akola,Chikungunya,83,,20.76181225,77.19211567
+2012,11,7,48th week,Dhule,Chikungunya,24,,21.13170235,74.48990147
+2012,11,8,47th week,Nashik,Dengue,20,,20.0112475,73.7902364
+2012,11,12,46th week,Beed,Dengue,10,,18.9918442,75.909784
+2012,11,12,48th week,Kolhapur,Dengue,41,,16.7028412,74.2405329
+2012,11,15,50th week,Amravati,Dengue,87,1.0,20.9521098,77.7333168
+2012,11,22,49th week,Ratnagiri,Dengue,21,,17.2826079,73.4569787
+2012,11,26,49th week,Ahmednagar,Dengue,11,,19.1627725,74.8580243
+2012,11,26,49th week,Dhule,Dengue,26,,21.13170235,74.48990147
+2012,11,29,50th week,Osmanabad,Acute Diarrhoeal Disease,102,,18.16984395,76.11796321
+2012,12,1,49th week,Jalgaon,Acute Diarrhoeal Disease,15,,20.84288265,75.52612464
+2012,12,3,49th week,Osmanabad,Acute Diarrhoeal Disease,65,,18.16984395,76.11796321
+2012,12,10,50th week,Nashik,Dengue,22,1.0,20.0112475,73.7902364
+2012,12,17,51st week,Dhule,Dengue,12,,21.13170235,74.48990147
+2012,12,24,1st week,Ahmednagar,Dengue,12,,19.1627725,74.8580243
+2013,1,1,2nd week,Ratnagiri,Acute Diarrhoeal Disease,15,,17.2826079,73.4569787
+2013,1,8,5th week,Satara,Dengue,18,,17.63612885,74.29827808
+2013,1,9,2nd week,Raigad,Acute Diarrhoeal Disease,110,2.0,18.4928092,73.13807095
+2013,2,24,10th week,Nandurbar,Acute Diarrhoeal Disease,162,,21.51450155,74.54070115
+2013,3,2,10th week,Kolhapur,Dengue,28,,16.7028412,74.2405329
+2013,3,8,11th week,Dhule,Acute Diarrhoeal Disease,53,,21.13170235,74.48990147
+2013,3,10,12th week,Raigad,Dengue,27,,18.4928092,73.13807095
+2013,3,15,12th week,Pune,Acute Diarrhoeal Disease,75,,18.521428,73.8544541
+2013,3,16,13th week,Raigad,Dengue,22,,18.4928092,73.13807095
+2013,3,25,13th week,Beed,Dengue,23,,18.9918442,75.909784
+2013,3,28,14th week,Beed,Dengue,16,1.0,18.9918442,75.909784
+2013,3,28,14th week,Sangli,Dengue,20,,17.1726928,74.58676543
+2013,4,4,15th week,Gadchiroli,Dengue,12,,19.75907035,80.16228073
+2013,4,4,20th week,Gadchiroli,Malaria,42,,19.75907035,80.16228073
+2013,4,7,22nd week,Chandrapur,Dengue,110,,20.0967555,79.50454752
+2013,4,8,17th week,Gondia,Dengue,22,,21.455228,80.1962729
+2013,4,17,21st week,Sangli,Dengue,14,,17.1726928,74.58676543
+2013,4,19,21st week,Sangli,Acute Diarrhoeal Disease,95,,17.1726928,74.58676543
+2013,4,23,20th week,Ahmednagar,Dengue,13,,19.1627725,74.8580243
+2013,4,27,19th week,Sangli,Acute Diarrhoeal Disease,121,,17.1726928,74.58676543
+2013,5,5,19th week,Nanded,Acute Diarrhoeal Disease,23,,19.09400875,77.48319215
+2013,5,5,21st week,Sangli,Cholera,88,,17.1726928,74.58676543
+2013,5,10,21st week,Nandurbar,Acute Diarrhoeal Disease,115,,21.51450155,74.54070115
+2013,5,14,22nd week,Raigad,Malaria,30,,18.4928092,73.13807095
+2013,5,16,20th week,Jalgaon,Acute Diarrhoeal Disease,32,,20.84288265,75.52612464
+2013,5,19,22nd week,Kolhapur,Dengue,11,,16.7028412,74.2405329
+2013,5,21,22nd week,Sindhudurg,Cholera,74,,16.1357193,73.6522086
+2013,5,22,21st week,Jalgaon,Acute Diarrhoeal Disease,23,,20.84288265,75.52612464
+2013,6,8,25th week,Sangli,Dengue,38,1.0,17.1726928,74.58676543
+2013,6,13,24th week,Dhule,Dengue,35,1.0,21.13170235,74.48990147
+2013,6,14,26th week,Nashik,Malaria,25,,20.0112475,73.7902364
+2013,6,15,26th week,Yavatmal,Acute Diarrhoeal Disease,13,,20.32570375,78.11691397
+2013,6,24,26th week,Jalna,Acute Diarrhoeal Disease,39,,19.91883295,75.87085986
+2013,6,26,26th week,Sangli,Cholera,9,,17.1726928,74.58676543
+2013,6,26,26th week,Thane,Malaria,11,,19.1943294,72.9701779
+2013,6,28,26th week,Solapur,Acute Diarrhoeal Disease,180,,17.84990665,75.27632027
+2013,6,30,30th week,Aurangabad,Dengue,21,,19.877263,75.3390241
+2013,7,1,28th week,Yavatmal,Acute Diarrhoeal Disease,26,,20.32570375,78.11691397
+2013,7,4,35th week,Wardha,Malaria,70,,20.82562315,78.6131455
+2013,7,8,28th week,Parbhani,Acute Diarrhoeal Disease,59,,19.29031365,76.60290343
+2013,7,8,28th week,Raigad,Malaria,34,,18.4928092,73.13807095
+2013,7,9,30th week,Beed,Dengue,24,,18.9918442,75.909784
+2013,7,9,28th week,Jalna,Acute Diarrhoeal Disease,59,,19.91883295,75.87085986
+2013,7,10,29th week,Jalgaon,Cholera,67,1.0,20.84288265,75.52612464
+2013,7,14,29th week,Raigad,Dengue And Chikungunya,20,,18.4928092,73.13807095
+2013,7,15,29th week,Dhule,Cholera,38,,21.13170235,74.48990147
+2013,7,15,29th week,Osmanabad,Chikungunya,30,,18.16984395,76.11796321
+2013,7,17,32nd week,Nagpur,Dengue,12,,21.1498134,79.0820556
+2013,7,17,30th week,Thane,Malaria,37,,19.1943294,72.9701779
+2013,7,19,31st week,Raigad,Dengue,50,,18.4928092,73.13807095
+2013,7,20,30th week,Nashik,Acute Diarrhoeal Disease,62,,20.0112475,73.7902364
+2013,7,22,30th week,Dhule,Acute Diarrhoeal Disease,18,,21.13170235,74.48990147
+2013,7,29,32nd week,Jalgaon,Cholera,40,,20.84288265,75.52612464
+2013,7,30,32nd week,Jalgaon,Dengue,31,,20.84288265,75.52612464
+2013,7,31,31st week,Thane,Acute Diarrhoeal Disease,20,,19.1943294,72.9701779
+2013,8,3,32nd week,Osmanabad,Acute Diarrhoeal Disease,16,,18.16984395,76.11796321
+2013,8,5,32nd week,Dhule,Cholera,69,,21.13170235,74.48990147
+2013,8,11,33rd week,Gondia,Acute Diarrhoeal Disease,17,,21.455228,80.1962729
+2013,8,13,34th week,Kolhapur,Dengue,17,,16.7028412,74.2405329
+2013,8,16,34th week,Gadchiroli,Dengue,13,1.0,19.75907035,80.16228073
+2013,8,20,35th week,Jalgaon,Dengue,28,,20.84288265,75.52612464
+2013,8,27,35th week,Jalgaon,Dengue,104,,20.84288265,75.52612464
+2013,9,2,40th week,Wardha,Dengue,12,1.0,20.82562315,78.6131455
+2013,9,4,40th week,Ahmednagar,Dengue,27,,19.1627725,74.8580243
+2013,9,4,36th week,Gondia,Cholera,45,2.0,21.455228,80.1962729
+2013,9,7,38th week,Gondia,Cholera,10,,21.455228,80.1962729
+2013,9,9,47th week,Ahmednagar,Dengue,37,,19.1627725,74.8580243
+2013,9,11,39th week,Jalgaon,Cholera,9,,20.84288265,75.52612464
+2013,9,12,37th week,Raigad,Acute Diarrhoeal Disease,67,,18.4928092,73.13807095
+2013,9,16,39th week,Satara,Acute Diarrhoeal Disease,25,,17.63612885,74.29827808
+2013,9,17,41st week,Ahmednagar,Dengue,17,,19.1627725,74.8580243
+2013,9,17,39th week,Beed,Dengue,14,,18.9918442,75.909784
+2013,9,17,38th week,Gadchiroli,Malaria,12,1.0,19.75907035,80.16228073
+2013,9,19,40th week,Gadchiroli,Acute Diarrhoeal Disease,35,1.0,19.75907035,80.16228073
+2013,9,23,39th week,Nashik,Dengue,16,,20.0112475,73.7902364
+2013,9,25,46th week,Ahmednagar,Acute Diarrhoeal Disease,20,,19.1627725,74.8580243
+2013,9,25,43rd week,Pune,Cholera,8,,18.521428,73.8544541
+2013,9,26,40th week,Gadchiroli,Acute Diarrhoeal Disease,10,1.0,19.75907035,80.16228073
+2013,9,26,40th week,Nashik,Dengue,14,,20.0112475,73.7902364
+2013,9,26,45th week,Nashik,Dengue,10,,20.0112475,73.7902364
+2013,9,27,40th week,Nashik,Dengue,14,,20.0112475,73.7902364
+2013,10,1,47th week,Chandrapur,Dengue,57,,20.0967555,79.50454752
+2013,10,2,42nd week,Ahmednagar,Dengue,18,,19.1627725,74.8580243
+2013,10,2,45th week,Ahmednagar,Dengue,22,,19.1627725,74.8580243
+2013,10,2,40th week,Gondia,Acute Diarrhoeal Disease,13,,21.455228,80.1962729
+2013,10,2,50th week,Satara,Acute Diarrhoeal Disease,16,,17.63612885,74.29827808
+2013,10,9,42nd week,Beed,Chikungunya,21,,18.9918442,75.909784
+2013,10,11,42nd week,Kolhapur,Cholera,13,1.0,16.7028412,74.2405329
+2013,10,11,50th week,Satara,Acute Diarrhoeal Disease,34,,17.63612885,74.29827808
+2013,10,12,42nd week,Thane,Acute Diarrhoeal Disease,18,,19.1943294,72.9701779
+2013,10,13,42nd week,Nandurbar,Acute Diarrhoeal Disease,31,,21.51450155,74.54070115
+2013,10,14,42nd week,Nandurbar,Acute Diarrhoeal Disease,13,1.0,21.51450155,74.54070115
+2013,10,15,43rd week,Pune,Acute Diarrhoeal Disease,50,,18.521428,73.8544541
+2013,10,15,50th week,Satara,Acute Diarrhoeal Disease,60,,17.63612885,74.29827808
+2013,10,16,43rd week,Beed,Dengue,10,,18.9918442,75.909784
+2013,10,17,42nd week,Thane,Acute Diarrhoeal Disease,24,,19.1943294,72.9701779
+2013,10,17,43rd week,Thane,Cholera,59,1.0,19.1943294,72.9701779
+2013,10,18,43rd week,Beed,Dengue,13,,18.9918442,75.909784
+2013,10,19,43rd week,Nandurbar,Acute Diarrhoeal Disease,16,,21.51450155,74.54070115
+2013,10,22,47th week,Thane,Dengue,54,,19.1943294,72.9701779
+2013,10,24,47th week,Ahmednagar,Dengue,42,1.0,19.1627725,74.8580243
+2013,10,25,48th week,Raigad,Dengue,60,,18.4928092,73.13807095
+2013,10,27,50th week,Satara,Acute Diarrhoeal Disease,27,,17.63612885,74.29827808
+2013,10,28,46th week,Nandurbar,Malaria,22,,21.51450155,74.54070115
+2013,10,28,45th week,Nashik,Chikungunya,22,,20.0112475,73.7902364
+2013,10,28,50th week,Satara,Acute Diarrhoeal Disease,30,,17.63612885,74.29827808
+2013,11,11,46th week,Nanded,Acute Diarrhoeal Disease,18,,19.09400875,77.48319215
+2013,11,11,47th week,Thane,Acute Diarrhoeal Disease,14,,19.1943294,72.9701779
+2013,11,14,49th week,Latur,Chikungunya,16,,18.35159075,76.75542361
+2013,11,19,48th week,Thane,Dengue,52,,19.1943294,72.9701779
+2013,11,21,49th week,Ahmednagar,Dengue,15,1.0,19.1627725,74.8580243
+2013,11,21,50th week,Satara,Acute Diarrhoeal Disease,35,,17.63612885,74.29827808
+2013,11,25,48th week,Bhandara,Acute Diarrhoeal Disease,34,,21.12304765,79.79390882
+2013,12,7,50th week,Sangli,Cholera,99,1.0,17.1726928,74.58676543
+2014,1,3,1st week,Beed,Dengue And Chikungunya,11,,18.9918442,75.909784
+2014,1,20,4th week,Nagpur,Acute Diarrhoeal Disease,71,,21.1498134,79.0820556
+2014,1,22,4th week,Sindhudurg,Acute Diarrhoeal Disease,234,,16.1357193,73.6522086
+2014,3,2,10th week,Parbhani,Acute Diarrhoeal Disease,47,,19.29031365,76.60290343
+2014,3,6,11th week,Beed,Chikungunya,17,,18.9918442,75.909784
+2014,3,21,14th week,Beed,Chikungunya,15,,18.9918442,75.909784
+2014,3,26,23rd week,Bhandara,Dengue,31,,21.12304765,79.79390882
+2014,3,29,16th week,Thane,Dengue,20,1.0,19.1943294,72.9701779
+2014,4,13,16th week,Dhule,Dengue,94,2.0,21.13170235,74.48990147
+2014,4,16,16th week,Dhule,Dengue,18,1.0,21.13170235,74.48990147
+2014,4,17,17th week,Dhule,Dengue,14,,21.13170235,74.48990147
+2014,4,19,18th week,Ahmednagar,Chikungunya,29,,19.1627725,74.8580243
+2014,4,20,18th week,Thane,Dengue,14,,19.1943294,72.9701779
+2014,4,25,20th week,Ahmednagar,Dengue,20,,19.1627725,74.8580243
+2014,4,25,23rd week,Ahmednagar,Dengue,20,,19.1627725,74.8580243
+2014,5,3,19th week,Satara,Acute Diarrhoeal Disease,22,,17.63612885,74.29827808
+2014,5,14,20th week,Ahmednagar,Dengue,16,,19.1627725,74.8580243
+2014,5,16,23rd week,Amravati,Dengue,17,,20.9521098,77.7333168
+2014,5,20,23rd week,Ahmednagar,Chikungunya,14,,19.1627725,74.8580243
+2014,5,21,23rd week,Kolhapur,Acute Diarrhoeal Disease,133,,16.7028412,74.2405329
+2014,5,26,21st week,Beed,Dengue And Chikungunya,22,,18.9918442,75.909784
+2014,5,26,21st week,Gondia,Malaria,8,1.0,21.455228,80.1962729
+2014,5,27,24th week,Yavatmal,Acute Diarrhoeal Disease,13,,20.32570375,78.11691397
+2014,5,29,22nd week,Beed,Dengue,12,,18.9918442,75.909784
+2014,5,31,23rd week,Jalna,Dengue,28,,19.91883295,75.87085986
+2014,6,1,24th week,Nagpur,Acute Diarrhoeal Disease,14,,21.1498134,79.0820556
+2014,6,2,23rd week,Nashik,Dengue,24,,20.0112475,73.7902364
+2014,6,7,24th week,Satara,Acute Diarrhoeal Disease,11,,17.63612885,74.29827808
+2014,6,11,24th week,Sangli,Chikungunya,32,,17.1726928,74.58676543
+2014,6,13,24th week,Gadchiroli,Malaria,60,3.0,19.75907035,80.16228073
+2014,6,16,26th week,Gadchiroli,Malaria,11,1.0,19.75907035,80.16228073
+2014,6,18,26th week,Beed,Dengue,21,,18.9918442,75.909784
+2014,6,18,26th week,Yavatmal,Acute Diarrhoeal Disease,29,2.0,20.32570375,78.11691397
+2014,6,22,26th week,Aurangabad,Acute Diarrhoeal Disease,78,,19.877263,75.3390241
+2014,7,3,27th week,Aurangabad,Acute Diarrhoeal Disease,78,,19.877263,75.3390241
+2014,7,8,28th week,Dhule,Acute Diarrhoeal Disease,14,,21.13170235,74.48990147
+2014,7,8,30th week,Sangli,Chikungunya,26,,17.1726928,74.58676543
+2014,7,10,29th week,Beed,Acute Diarrhoeal Disease,67,,18.9918442,75.909784
+2014,7,12,31st week,Ahmednagar,Dengue,10,,19.1627725,74.8580243
+2014,7,13,29th week,Yavatmal,Acute Diarrhoeal Disease,13,,20.32570375,78.11691397
+2014,7,14,29th week,Osmanabad,Acute Diarrhoeal Disease,37,,18.16984395,76.11796321
+2014,7,14,30th week,Sangli,Dengue,7,,17.1726928,74.58676543
+2014,7,16,30th week,Sangli,Malaria,29,,17.1726928,74.58676543
+2014,7,17,29th week,Beed,Dengue,34,,18.9918442,75.909784
+2014,7,17,30th week,Beed,Dengue,34,,18.9918442,75.909784
+2014,7,21,30th week,Osmanabad,Acute Diarrhoeal Disease,37,,18.16984395,76.11796321
+2014,7,26,31st week,Yavatmal,Acute Diarrhoeal Disease,36,,20.32570375,78.11691397
+2014,8,7,33rd week,Amravati,Dengue,25,1.0,20.9521098,77.7333168
+2014,8,7,33rd week,Beed,Dengue And Chikungunya,15,,18.9918442,75.909784
+2014,8,7,32nd week,Osmanabad,Dengue,10,1.0,18.16984395,76.11796321
+2014,8,8,33rd week,Nashik,Dengue,10,,20.0112475,73.7902364
+2014,8,9,34th week,Jalgaon,Dengue,55,,20.84288265,75.52612464
+2014,8,11,35th week,Nagpur,Dengue,36,,21.1498134,79.0820556
+2014,8,12,37th week,Satara,Dengue,29,,17.63612885,74.29827808
+2014,8,15,47th week,Bhandara,Dengue,77,7.0,21.12304765,79.79390882
+2014,8,15,36th week,Nashik,Malaria,65,,20.0112475,73.7902364
+2014,8,16,34th week,Beed,Dengue,32,,18.9918442,75.909784
+2014,8,16,38th week,Chandrapur,Dengue,203,,20.0967555,79.50454752
+2014,8,20,34th week,Beed,Dengue And Chikungunya,16,,18.9918442,75.909784
+2014,8,21,35th week,Nandurbar,Acute Diarrhoeal Disease,43,,21.51450155,74.54070115
+2014,8,22,35th week,Ahmednagar,Malaria,14,,19.1627725,74.8580243
+2014,8,23,35th week,Sangli,Acute Diarrhoeal Disease,50,,17.1726928,74.58676543
+2014,8,25,35th week,Nanded,Dengue,124,,19.09400875,77.48319215
+2014,8,26,35th week,Dhule,Acute Diarrhoeal Disease,11,,21.13170235,74.48990147
+2014,8,27,36th week,Pune,Acute Diarrhoeal Disease,36,,18.521428,73.8544541
+2014,8,28,44th week,Wardha,Dengue,18,2.0,20.82562315,78.6131455
+2014,9,1,36th week,Akola,Dengue,101,1.0,20.76181225,77.19211567
+2014,9,1,36th week,Nashik,Dengue,26,,20.0112475,73.7902364
+2014,9,2,16th week,Satara,Dengue,11,,17.63612885,74.29827808
+2014,9,3,45th week,Wardha,Dengue,51,2.0,20.82562315,78.6131455
+2014,9,4,37th week,Gadchiroli,Malaria,17,1.0,19.75907035,80.16228073
+2014,9,9,37th week,Nashik,Acute Diarrhoeal Disease,158,,20.0112475,73.7902364
+2014,9,10,38th week,Jalna,Dengue,15,2.0,19.91883295,75.87085986
+2014,9,14,38th week,Washim,Dengue,28,1.0,20.28741775,77.2369655
+2014,9,17,39th week,Gadchiroli,Malaria,12,1.0,19.75907035,80.16228073
+2014,9,18,39th week,Amravati,Acute Diarrhoeal Disease,112,1.0,20.9521098,77.7333168
+2014,9,20,41st week,Nagpur,Dengue,30,1.0,21.1498134,79.0820556
+2014,9,21,41st week,Nagpur,Chikungunya,15,1.0,21.1498134,79.0820556
+2014,9,25,40th week,Beed,Dengue And Chikungunya,52,,18.9918442,75.909784
+2014,9,26,40th week,Amravati,Dengue,156,,20.9521098,77.7333168
+2014,9,29,40th week,Jalgaon,Dengue,25,,20.84288265,75.52612464
+2014,10,3,44th week,Nagpur,Dengue,49,2.0,21.1498134,79.0820556
+2014,10,6,42nd week,Jalna,Dengue,20,1.0,19.91883295,75.87085986
+2014,10,8,42nd week,Ahmednagar,Dengue,11,,19.1627725,74.8580243
+2014,10,9,42nd week,Amravati,Acute Diarrhoeal Disease,30,,20.9521098,77.7333168
+2014,10,9,44th week,Nashik,Dengue,10,,20.0112475,73.7902364
+2014,10,14,42nd week,Jalgaon,Acute Diarrhoeal Disease,35,,20.84288265,75.52612464
+2014,10,20,49th week,Nagpur,Dengue,16,3.0,21.1498134,79.0820556
+2014,10,24,44th week,Amravati,Acute Diarrhoeal Disease,71,,20.9521098,77.7333168
+2014,10,24,16th week,Satara,Dengue,22,,17.63612885,74.29827808
+2014,10,30,45th week,Dhule,Malaria,12,1.0,21.13170235,74.48990147
+2014,10,30,45th week,Thane,Acute Diarrhoeal Disease,194,,19.1943294,72.9701779
+2014,10,30,45th week,Thane,Acute Diarrhoeal Disease,194,,19.1943294,72.9701779
+2014,11,1,16th week,Satara,Dengue,8,,17.63612885,74.29827808
+2014,11,2,45th week,Gadchiroli,Malaria,70,,19.75907035,80.16228073
+2014,11,3,45th week,Dhule,Chikungunya,44,,21.13170235,74.48990147
+2014,11,5,46th week,Nashik,Dengue,27,,20.0112475,73.7902364
+2014,11,6,45th week,Gadchiroli,Malaria,42,,19.75907035,80.16228073
+2014,11,8,46th week,Sangli,Cholera,36,,17.1726928,74.58676543
+2014,11,9,49th week,Nagpur,Dengue,22,1.0,21.1498134,79.0820556
+2014,11,10,46th week,Amravati,Acute Diarrhoeal Disease,70,,20.9521098,77.7333168
+2014,11,11,46th week,Parbhani,Acute Diarrhoeal Disease,32,,19.29031365,76.60290343
+2014,11,12,47th week,Ahmednagar,Dengue,55,,19.1627725,74.8580243
+2014,11,12,47th week,Gadchiroli,Malaria,4,2.0,19.75907035,80.16228073
+2014,11,12,46th week,Sangli,Acute Diarrhoeal Disease,51,,17.1726928,74.58676543
+2014,11,22,48th week,Sangli,Acute Diarrhoeal Disease,40,,17.1726928,74.58676543
+2014,11,24,50th week,Amravati,Dengue,32,,20.9521098,77.7333168
+2014,11,24,10th week,Chandrapur,Dengue,6,1.0,20.0967555,79.50454752
+2014,12,1,10th week,Chandrapur,Malaria,81,1.0,20.0967555,79.50454752
+2014,12,2,50th week,Ratnagiri,Dengue,46,,17.2826079,73.4569787
+2014,12,9,10th week,Satara,Malaria,74,1.0,17.63612885,74.29827808
+2014,12,12,50th week,Beed,Acute Diarrhoeal Disease,52,,18.9918442,75.909784
+2014,12,18,1st week,Raigad,Acute Diarrhoeal Disease,49,,18.4928092,73.13807095
+2014,12,18,3rd week,Raigad,Acute Diarrhoeal Disease,49,,18.4928092,73.13807095
+2014,12,25,2nd week,Gadchiroli,Malaria,14,1.0,19.75907035,80.16228073
+2015,1,5,3rd week,Sangli,Acute Diarrhoeal Disease,97,,17.1726928,74.58676543
+2015,1,11,3rd week,Aurangabad,Acute Diarrhoeal Disease,37,,19.877263,75.3390241
+2015,1,11,6th week,Satara,Acute Diarrhoeal Disease,22,,17.63612885,74.29827808
+2015,1,16,3rd week,Kolhapur,Acute Diarrhoeal Disease,22,,16.7028412,74.2405329
+2015,2,9,8th week,Ahmednagar,Chikungunya,13,,19.1627725,74.8580243
+2015,2,9,9th week,Ahmednagar,Chikungunya,13,,19.1627725,74.8580243
+2015,2,14,17th week,Pune,Acute Diarrhoeal Disease,55,,18.521428,73.8544541
+2015,2,18,9th week,Chandrapur,Malaria,51,1.0,20.0967555,79.50454752
+2015,2,20,8th week,Thane,Acute Diarrhoeal Disease,45,,19.1943294,72.9701779
+2015,2,24,13th week,Sangli,Dengue,15,,17.1726928,74.58676543
+2015,3,18,15th week,Sangli,Chikungunya,19,,17.1726928,74.58676543
+2015,3,21,15th week,Sangli,Acute Diarrhoeal Disease,65,,17.1726928,74.58676543
+2015,3,30,16th week,Raigad,Cholera,22,,18.4928092,73.13807095
+2015,3,31,17th week,Pune,Acute Diarrhoeal Disease,7,,18.521428,73.8544541
+2015,4,11,19th week,Chandrapur,Acute Diarrhoeal Disease,6,1.0,20.0967555,79.50454752
+2015,4,17,16th week,Parbhani,Acute Diarrhoeal Disease,24,,19.29031365,76.60290343
+2015,4,21,18th week,Bhandara,Acute Diarrhoeal Disease,18,,21.12304765,79.79390882
+2015,4,25,18th week,Gadchiroli,Dengue,44,,19.75907035,80.16228073
+2015,4,27,19th week,Ahmednagar,Dengue,11,1.0,19.1627725,74.8580243
+2015,5,2,19th week,Chandrapur,Acute Diarrhoeal Disease,21,,20.0967555,79.50454752
+2015,5,4,20th week,Gondia,Acute Diarrhoeal Disease,35,,21.455228,80.1962729
+2015,5,4,19th week,Sangli,Acute Diarrhoeal Disease,45,,17.1726928,74.58676543
+2015,5,5,19th week,Sangli,Acute Diarrhoeal Disease,55,,17.1726928,74.58676543
+2015,5,7,20th week,Nagpur,Acute Diarrhoeal Disease,45,,21.1498134,79.0820556
+2015,5,11,23rd week,Pune,Acute Diarrhoeal Disease,10,,18.521428,73.8544541
+2015,5,24,22nd week,Nashik,Dengue,29,,20.0112475,73.7902364
+2015,5,26,22nd week,Nagpur,Acute Diarrhoeal Disease,21,,21.1498134,79.0820556
+2015,5,27,23rd week,Ahmednagar,Acute Diarrhoeal Disease,15,,19.1627725,74.8580243
+2015,5,31,24th week,Nagpur,Acute Diarrhoeal Disease,43,,21.1498134,79.0820556
+2015,6,1,23rd week,Bhandara,Acute Diarrhoeal Disease,10,,21.12304765,79.79390882
+2015,6,3,24th week,Nagpur,Acute Diarrhoeal Disease,15,,21.1498134,79.0820556
+2015,6,5,24th week,Nagpur,Acute Diarrhoeal Disease,52,,21.1498134,79.0820556
+2015,6,6,30th week,Nanded,Acute Diarrhoeal Disease,41,,19.09400875,77.48319215
+2015,6,8,26th week,Bhandara,Acute Diarrhoeal Disease,18,,21.12304765,79.79390882
+2015,6,12,25th week,Washim,Acute Diarrhoeal Disease,45,,20.28741775,77.2369655
+2015,6,12,25th week,Yavatmal,Acute Diarrhoeal Disease,10,,20.32570375,78.11691397
+2015,6,15,26th week,Yavatmal,Acute Diarrhoeal Disease,58,,20.32570375,78.11691397
+2015,6,16,26th week,Nagpur,Acute Diarrhoeal Disease,16,,21.1498134,79.0820556
+2015,6,18,26th week,Nagpur,Cholera,22,,21.1498134,79.0820556
+2015,6,19,26th week,Jalgaon,Acute Diarrhoeal Disease,64,,20.84288265,75.52612464
+2015,6,20,27th week,Yavatmal,Acute Diarrhoeal Disease,15,,20.32570375,78.11691397
+2015,6,21,26th week,Dhule,Acute Diarrhoeal Disease,13,,21.13170235,74.48990147
+2015,6,22,26th week,Gadchiroli,Acute Diarrhoeal Disease,61,,19.75907035,80.16228073
+2015,6,22,26th week,Jalgaon,Acute Diarrhoeal Disease,32,,20.84288265,75.52612464
+2015,6,24,28th week,Yavatmal,Acute Diarrhoeal Disease,11,,20.32570375,78.11691397
+2015,6,25,30th week,Pune,Acute Diarrhoeal Disease,154,,18.521428,73.8544541
+2015,6,26,26th week,Dhule,Acute Diarrhoeal Disease,63,1.0,21.13170235,74.48990147
+2015,6,26,27th week,Kolhapur,Malaria,48,,16.7028412,74.2405329
+2015,6,29,27th week,Aurangabad,Acute Diarrhoeal Disease,85,,19.877263,75.3390241
+2015,6,29,28th week,Chandrapur,Acute Diarrhoeal Disease,95,,20.0967555,79.50454752
+2015,6,30,27th week,Thane,Acute Diarrhoeal Disease,20,,19.1943294,72.9701779
+2015,7,1,27th week,Amravati,Acute Diarrhoeal Disease,56,,20.9521098,77.7333168
+2015,7,1,28th week,Beed,Acute Diarrhoeal Disease,40,,18.9918442,75.909784
+2015,7,1,27th week,Sangli,Acute Diarrhoeal Disease,57,,17.1726928,74.58676543
+2015,7,2,27th week,Thane,Acute Diarrhoeal Disease,18,,19.1943294,72.9701779
+2015,7,3,28th week,Jalgaon,Acute Diarrhoeal Disease,22,,20.84288265,75.52612464
+2015,7,7,29th week,Jalna,Acute Diarrhoeal Disease,97,,19.91883295,75.87085986
+2015,7,9,28th week,Dhule,Acute Diarrhoeal Disease,22,,21.13170235,74.48990147
+2015,7,9,29th week,Gadchiroli,Malaria,37,1.0,19.75907035,80.16228073
+2015,7,12,29th week,Jalgaon,Acute Diarrhoeal Disease,107,,20.84288265,75.52612464
+2015,7,13,32nd week,Chandrapur,Dengue,70,,20.0967555,79.50454752
+2015,7,13,29th week,Nashik,Acute Diarrhoeal Disease,71,,20.0112475,73.7902364
+2015,7,13,29th week,Satara,Acute Diarrhoeal Disease,56,,17.63612885,74.29827808
+2015,7,17,30th week,Gadchiroli,Malaria,41,1.0,19.75907035,80.16228073
+2015,7,17,33rd week,Gadchiroli,Malaria,68,2.0,19.75907035,80.16228073
+2015,7,18,31st week,Gondia,Acute Diarrhoeal Disease,39,,21.455228,80.1962729
+2015,7,22,32nd week,Chandrapur,Dengue,87,,20.0967555,79.50454752
+2015,7,23,44th week,Pune,Acute Diarrhoeal Disease,36,,18.521428,73.8544541
+2015,7,23,31st week,Wardha,Acute Diarrhoeal Disease,10,,20.82562315,78.6131455
+2015,7,24,31st week,Wardha,Acute Diarrhoeal Disease,13,,20.82562315,78.6131455
+2015,7,27,32nd week,Nagpur,Dengue,25,,21.1498134,79.0820556
+2015,8,8,33rd week,Nashik,Dengue,10,,20.0112475,73.7902364
+2015,8,14,36th week,Chandrapur,Malaria,88,1.0,20.0967555,79.50454752
+2015,8,14,34th week,Gadchiroli,Acute Diarrhoeal Disease,54,,19.75907035,80.16228073
+2015,8,19,35th week,Gadchiroli,Acute Diarrhoeal Disease,11,,19.75907035,80.16228073
+2015,8,21,35th week,Nagpur,Acute Diarrhoeal Disease,31,,21.1498134,79.0820556
+2015,8,27,39th week,Satara,Dengue,11,,17.63612885,74.29827808
+2015,8,28,39th week,Satara,Dengue,10,,17.63612885,74.29827808
+2015,9,1,38th week,Chandrapur,Acute Diarrhoeal Disease,38,,20.0967555,79.50454752
+2015,9,10,38th week,Kolhapur,Malaria,14,,16.7028412,74.2405329
+2015,9,14,40th week,Nanded,Acute Diarrhoeal Disease,38,1.0,19.09400875,77.48319215
+2015,9,15,38th week,Wardha,Malaria,23,,20.82562315,78.6131455
+2015,9,16,41st week,Nanded,Dengue,15,,19.09400875,77.48319215
+2015,9,17,39th week,Bhandara,Acute Diarrhoeal Disease,24,,21.12304765,79.79390882
+2015,9,22,39th week,Beed,Acute Diarrhoeal Disease,22,,18.9918442,75.909784
+2015,9,22,41st week,Nashik,Malaria,36,,20.0112475,73.7902364
+2015,9,23,39th week,Thane,Acute Diarrhoeal Disease,27,,19.1943294,72.9701779
+2015,9,25,40th week,Jalgaon,Acute Diarrhoeal Disease,100,,20.84288265,75.52612464
+2015,9,26,44th week,Pune,Acute Diarrhoeal Disease,35,,18.521428,73.8544541
+2015,10,7,42nd week,Nashik,Dengue,18,,20.0112475,73.7902364
+2015,10,29,48th week,Pune,Acute Diarrhoeal Disease,65,,18.521428,73.8544541
+2015,11,9,49th week,Satara,Chikungunya,12,,17.63612885,74.29827808
+2015,11,11,47th week,Gadchiroli,Malaria,15,1.0,19.75907035,80.16228073
+2015,11,16,47th week,Gadchiroli,Malaria,30,1.0,19.75907035,80.16228073
+2015,11,19,48th week,Kolhapur,Malaria,11,,16.7028412,74.2405329
+2015,11,20,50th week,Osmanabad,Chikungunya,18,,18.16984395,76.11796321
+2015,11,25,50th week,Satara,Chikungunya,32,,17.63612885,74.29827808
+2015,11,29,50th week,Ahmednagar,Acute Diarrhoeal Disease,42,,19.1627725,74.8580243
+2015,12,5,50th week,Gadchiroli,Malaria,195,1.0,19.75907035,80.16228073
+2015,12,9,50th week,Thane,Acute Diarrhoeal Disease,14,,19.1943294,72.9701779
+2015,12,10,51st week,Ahmednagar,Acute Diarrhoeal Disease,104,,19.1627725,74.8580243
+2015,12,11,51st week,Aurangabad,Chikungunya,30,,19.877263,75.3390241
+2015,12,17,51st week,Ahmednagar,Acute Diarrhoeal Disease,29,,19.1627725,74.8580243
+2015,12,17,52nd week,Nashik,Dengue,10,,20.0112475,73.7902364
+2015,12,19,52nd week,Kolhapur,Malaria,60,,16.7028412,74.2405329
+2015,12,26,53rd week,Kolhapur,Malaria,3,1.0,16.7028412,74.2405329
+2016,1,8,3rd week,Nanded,Acute Diarrhoeal Disease,40,,19.09400875,77.48319215
+2016,1,8,7th week,Pune,Dengue,22,,18.521428,73.8544541
+2016,1,21,4th week,Bhandara,Acute Diarrhoeal Disease,219,,21.12304765,79.79390882
+2016,1,28,4th week,Sindhudurg,Acute Diarrhoeal Disease,15,,16.1357193,73.6522086
+2016,1,29,5th week,Ahmednagar,Acute Diarrhoeal Disease,41,,19.1627725,74.8580243
+2016,2,8,7th week,Gadchiroli,Malaria,98,1.0,19.75907035,80.16228073
+2016,2,12,7th week,Kolhapur,Dengue,7,1.0,16.7028412,74.2405329
+2016,2,22,9th week,Bhandara,Acute Diarrhoeal Disease,19,,21.12304765,79.79390882
+2016,2,29,13th week,Beed,Dengue,11,1.0,18.9918442,75.909784
+2016,2,29,10th week,Ratnagiri,Acute Diarrhoeal Disease,43,,17.2826079,73.4569787
+2016,3,14,14th week,Chandrapur,Acute Gastroenteritis,26,1.0,20.0967555,79.50454752
+2016,3,15,11th week,Ahmednagar,Acute Diarrhoeal Disease,36,,19.1627725,74.8580243
+2016,3,16,11th week,Nagpur,Acute Diarrhoeal Disease,15,,21.1498134,79.0820556
+2016,3,19,39th week,Osmanabad (Maharashtra),Dengue,18,,18.16984395,76.11796321
+2016,3,26,13th week,Ahmednagar,Acute Diarrhoeal Disease,35,,19.1627725,74.8580243
+2016,3,29,13th week,Aurangabad,Acute Diarrhoeal Disease,39,,19.877263,75.3390241
+2016,3,30,13th week,Kolhapur,Malaria,13,,16.7028412,74.2405329
+2016,4,4,23rd week,Pune,Chikungunya,24,,18.521428,73.8544541
+2016,4,4,23rd week,Pune,Dengue,47,,18.521428,73.8544541
+2016,4,4,16th week,Satara,Chikungunya,7,,17.63612885,74.29827808
+2016,4,5,14th week,Ahmednagar,Acute Diarrhoeal Disease,71,,19.1627725,74.8580243
+2016,4,5,14th week,Washim,Cholera,31,,20.28741775,77.2369655
+2016,4,7,19th week,Sindhudurg,Dengue,23,,16.1357193,73.6522086
+2016,4,16,17th week,Sangli,Dengue,25,,17.1726928,74.58676543
+2016,4,16,17th week,Sangli,Dengue,13,,17.1726928,74.58676543
+2016,4,19,23rd week,Pune,Chikungunya,24,,18.521428,73.8544541
+2016,4,20,17th week,Ahmednagar,Acute Diarrhoeal Disease,93,,19.1627725,74.8580243
+2016,4,21,17th week,Yavatmal,Acute Diarrhoeal Disease,12,,20.32570375,78.11691397
+2016,4,23,17th week,Jalgaon,Acute Diarrhoeal Disease,33,,20.84288265,75.52612464
+2016,4,24,23rd week,Pune,Dengue,24,,18.521428,73.8544541
+2016,4,25,18th week,Nashik,Dengue,20,1.0,20.0112475,73.7902364
+2016,5,2,19th week,Raigad,Dengue,26,,18.4928092,73.13807095
+2016,5,2,18th week,Wardha,Cholera,24,,20.82562315,78.6131455
+2016,5,4,19th week,Kolhapur,Dengue,33,1.0,16.7028412,74.2405329
+2016,5,4,22nd week,Raigad,Chikungunya,9,,18.4928092,73.13807095
+2016,5,5,25th week,Chandrapur,Malaria,28,1.0,20.0967555,79.50454752
+2016,5,6,18th week,Parbhani,Acute Diarrhoeal Disease,25,,19.29031365,76.60290343
+2016,5,10,20th week,Nashik,Dengue,4,1.0,20.0112475,73.7902364
+2016,5,12,19th week,Nagpur,Acute Diarrhoeal Disease,55,,21.1498134,79.0820556
+2016,5,12,19th week,Parbhani,Acute Diarrhoeal Disease,127,,19.29031365,76.60290343
+2016,5,15,20th week,Dhule,Acute Diarrhoeal Disease,23,,21.13170235,74.48990147
+2016,5,16,20th week,Sindhudurg,Acute Diarrhoeal Disease,49,,16.1357193,73.6522086
+2016,5,20,23rd week,Pune,Chikungunya,137,,18.521428,73.8544541
+2016,5,21,20th week,Akola,Cholera,21,1.0,20.76181225,77.19211567
+2016,5,21,21st week,Amravati,Cholera,62,,20.9521098,77.7333168
+2016,5,21,21st week,Jalna,Acute Diarrhoeal Disease,47,,19.91883295,75.87085986
+2016,5,23,21st week,Akola,Cholera,21,1.0,20.76181225,77.19211567
+2016,5,23,21st week,Aurangabad,Acute Diarrhoeal Disease,60,,19.877263,75.3390241
+2016,5,25,21st week,Nagpur,Acute Diarrhoeal Disease,194,,21.1498134,79.0820556
+2016,5,25,21st week,Nashik,Acute Diarrhoeal Disease,409,,20.0112475,73.7902364
+2016,5,27,29th week,Nashik,Acute Diarrhoeal Disease,68,,20.0112475,73.7902364
+2016,5,27,25th week,Sangli,Acute Diarrhoeal Disease,68,,17.1726928,74.58676543
+2016,5,28,22nd week,Ahmednagar,Acute Diarrhoeal Disease,35,,19.1627725,74.8580243
+2016,5,31,22nd week,Nagpur,Acute Diarrhoeal Disease,208,,21.1498134,79.0820556
+2016,5,31,23rd week,Pune,Acute Diarrhoeal Disease,32,,18.521428,73.8544541
+2016,6,1,25th week,Nagpur,Acute Diarrhoeal Disease,16,,21.1498134,79.0820556
+2016,6,3,23rd week,Nashik,Acute Diarrhoeal Disease,158,,20.0112475,73.7902364
+2016,6,3,23rd week,Osmanabad,Acute Diarrhoeal Disease,55,,18.16984395,76.11796321
+2016,6,6,23rd week,Jalgaon,Cholera,53,1.0,20.84288265,75.52612464
+2016,6,6,23rd week,Yavatmal,Acute Diarrhoeal Disease,10,,20.32570375,78.11691397
+2016,6,7,24th week,Jalna,Acute Diarrhoeal Disease,18,,19.91883295,75.87085986
+2016,6,7,24th week,Solapur,Acute Gastroenteritis,23,1.0,17.84990665,75.27632027
+2016,6,9,30th week,Satara,Dengue,21,,17.63612885,74.29827808
+2016,6,10,24th week,Gadchiroli,Acute Diarrhoeal Disease,32,,19.75907035,80.16228073
+2016,6,11,24th week,Beed,Acute Diarrhoeal Disease,27,1.0,18.9918442,75.909784
+2016,6,11,25th week,Thane,Acute Diarrhoeal Disease,389,,19.1943294,72.9701779
+2016,6,13,24th week,Nashik,Dengue,20,,20.0112475,73.7902364
+2016,6,15,24th week,Bhandara,Acute Gastroenteritis,26,,21.12304765,79.79390882
+2016,6,15,24th week,Nashik,Dengue,12,,20.0112475,73.7902364
+2016,6,19,25th week,Jalna,Acute Gastroenteritis,18,,19.91883295,75.87085986
+2016,6,22,26th week,Ahmednagar,Suspected Dengue,7,1.0,19.1627725,74.8580243
+2016,6,22,25th week,Amravati,Acute Gastroenteritis,24,,20.9521098,77.7333168
+2016,6,23,26th week,Thane,Acute Gastroenteritis,23,1.0,19.1943294,72.9701779
+2016,6,23,25th week,Washim,Acute Gastroenteritis,23,1.0,20.28741775,77.2369655
+2016,6,24,47th week,Raigad,Suspected Dengue,43,2.0,18.4928092,73.13807095
+2016,6,25,26th week,Jalna,Acute Gastroenteritis,17,,19.91883295,75.87085986
+2016,6,28,26th week,Jalna,Acute Gastroenteritis,13,,19.91883295,75.87085986
+2016,6,28,27th week,Mumbai (city),Acute Gastroenteritis,60,,18.9733536,72.82810492
+2016,6,29,26th week,Thane,Acute Gastroenteritis,12,,19.1943294,72.9701779
+2016,7,2,27th week,Thane,Acute Diarrhoeal Disease,25,,19.1943294,72.9701779
+2016,7,3,28th week,Parbhani,Acute Gastroenteritis,52,,19.29031365,76.60290343
+2016,7,6,27th week,Aurangabad,Acute Diarrhoeal Disease,20,,19.877263,75.3390241
+2016,7,8,27th week,Aurangabad,Cholera,9,1.0,19.877263,75.3390241
+2016,7,9,28th week,Nashik,Acute Diarrhoeal Disease,25,,20.0112475,73.7902364
+2016,7,10,28th week,Bhandara,Acute Encephalitis Syndrome,3,1.0,21.12304765,79.79390882
+2016,7,12,28th week,Nagpur,Cholera,858,2.0,21.1498134,79.0820556
+2016,7,12,28th week,Nashik,Acute Diarrhoeal Disease,62,,20.0112475,73.7902364
+2016,7,12,28th week,Yavatmal,Acute Diarrhoeal Disease,28,,20.32570375,78.11691397
+2016,7,16,29th week,Wardha,Acute Diarrhoeal Disease,26,,20.82562315,78.6131455
+2016,7,18,29th week,Bhandara,Acute Diarrhoeal Disease,32,,21.12304765,79.79390882
+2016,7,18,29th week,Thane,Acute Diarrhoeal Disease,11,,19.1943294,72.9701779
+2016,7,19,40th week,Pune,Dengue,31,1.0,18.521428,73.8544541
+2016,7,19,29th week,Thane,Acute Diarrhoeal Disease,25,,19.1943294,72.9701779
+2016,7,24,31st week,Ahmednagar,Chikungunya,15,,19.1627725,74.8580243
+2016,7,24,32nd week,Gadchiroli,Malaria,21,1.0,19.75907035,80.16228073
+2016,7,24,31st week,Jalna,Dengue,12,1.0,19.91883295,75.87085986
+2016,7,25,30th week,Chandrapur,Acute Gastroenteritis,16,,20.0967555,79.50454752
+2016,7,25,30th week,Nagpur,Acute Gastroenteritis,18,,21.1498134,79.0820556
+2016,7,27,31st week,Chandrapur,Acute Diarrhoeal Disease,68,,20.0967555,79.50454752
+2016,7,27,31st week,Jalgaon,Acute Diarrhoeal Disease,26,3.0,20.84288265,75.52612464
+2016,7,28,30th week,Kolhapur,Malaria,18,,16.7028412,74.2405329
+2016,7,28,34th week,Sangli,Dengue,9,,17.1726928,74.58676543
+2016,7,29,31st week,Yavatmal,Acute Diarrhoeal Disease,5,1.0,20.32570375,78.11691397
+2016,7,31,31st week,Sholapur,Acute Diarrhoeal Disease,160,1.0,17.6912883,75.8841635
+2016,8,3,35th week,Chandrapur,Acute Gastroenteritis,48,1.0,20.0967555,79.50454752
+2016,8,3,40th week,Sangli,Dengue,13,,17.1726928,74.58676543
+2016,8,4,31st week,Amravati,Acute Diarrhoeal Disease,13,,20.9521098,77.7333168
+2016,8,6,32nd week,Kolhapur,Cholera,50,,16.7028412,74.2405329
+2016,8,7,33rd week,Jalna,Dengue,12,,19.91883295,75.87085986
+2016,8,8,33rd week,Ahmednagar,Dengue,19,1.0,19.1627725,74.8580243
+2016,8,8,32nd week,Jalgaon,Cholera,46,,20.84288265,75.52612464
+2016,8,15,33rd week,Beed,Dengue,34,1.0,18.9918442,75.909784
+2016,8,15,34th week,Jalna,Dengue,7,1.0,19.91883295,75.87085986
+2016,8,19,34th week,Amravati,Acute Gastroenteritis,41,,20.9521098,77.7333168
+2016,8,24,35th week,Yavatmal,Acute Diarrhoeal Disease,10,1.0,20.32570375,78.11691397
+2016,8,26,35th week,Ahmednagar,Chikungunya,182,,19.1627725,74.8580243
+2016,8,30,35th week,Ahmednagar,Chikungunya,20,,19.1627725,74.8580243
+2016,9,7,36th week,Nagpur,Dengue,37,,21.1498134,79.0820556
+2016,9,7,40th week,Satara,Dengue,22,,17.63612885,74.29827808
+2016,9,9,36th week,Washim,Chikungunya,23,1.0,20.28741775,77.2369655
+2016,9,10,38th week,Jalgaon,Dengue,60,1.0,20.84288265,75.52612464
+2016,9,13,37th week,Yavatmal,Acute Diarrhoeal Disease,21,1.0,20.32570375,78.11691397
+2016,9,14,38th week,Beed,Chikungunya,5,1.0,18.9918442,75.909784
+2016,9,15,40th week,Aurangabad,Dengue,39,,19.877263,75.3390241
+2016,9,15,37th week,Gadchiroli,Acute Gastroenteritis,12,2.0,19.75907035,80.16228073
+2016,9,20,41st week,Jalgaon,Dengue,65,,20.84288265,75.52612464
+2016,9,24,40th week,Nashik,Cholera,79,,20.0112475,73.7902364
+2016,9,27,41st week,Ahmednagar,Chikungunya,32,,19.1627725,74.8580243
+2016,10,1,46th week,Nandurbar,Acute Diarrhoeal Disease,51,,21.51450155,74.54070115
+2016,10,1,40th week,Osmanabad,Acute Diarrhoeal Disease,31,,18.16984395,76.11796321
+2016,10,5,41st week,Nashik,Acute Gastroenteritis,45,,20.0112475,73.7902364
+2016,10,8,40th week,Kolhapur,Acute Diarrhoeal Disease,49,,16.7028412,74.2405329
+2016,10,10,41st week,Dhule,Acute Diarrhoeal Disease,24,1.0,21.13170235,74.48990147
+2016,10,18,42nd week,Kolhapur,Acute Diarrhoeal Disease,47,,16.7028412,74.2405329
+2016,10,27,47th week,Raigad,Acute Diarrhoeal Disease,5,1.0,18.4928092,73.13807095
+2016,10,31,48th week,Latur,Dengue,13,,18.35159075,76.75542361
+2016,11,2,47th week,Ratnagiri,Acute Diarrhoeal Disease,25,,17.2826079,73.4569787
+2016,11,3,47th week,Raigad,Acute Diarrhoeal Disease,28,,18.4928092,73.13807095
+2016,11,18,47th week,Ratnagiri,Dengue,40,,17.2826079,73.4569787
+2016,11,23,48th week,Nagpur,Dengue,6,,21.1498134,79.0820556
+2016,11,25,2nd week,Latur,Chikungunya,35,,18.35159075,76.75542361
+2016,11,30,50th week,Satara,Chikungunya,11,,17.63612885,74.29827808
+2016,12,7,50th week,Nashik,Chikungunya,9,,20.0112475,73.7902364
+2016,12,9,50th week,Dhule,Acute Diarrhoeal Disease,25,,21.13170235,74.48990147
+2016,12,20,52nd week,Nashik,Chikungunya,15,,20.0112475,73.7902364
+2017,1,2,1st week,Sindhudurg,Malaria,2,1.0,16.1357193,73.6522086
+2017,1,3,29th week,Thane,Dengue,86,1.0,19.1943294,72.9701779
+2017,1,20,3rd week,Sindhudurg,Malaria,1,1.0,16.1357193,73.6522086
+2017,2,11,29th week,Thane,Malaria,26,1.0,19.1943294,72.9701779
+2017,3,21,12th week,Dhule,Acute Gastroenteritis,11,,21.13170235,74.48990147
+2017,3,23,12th week,Akola,Acute Gastroenteritis,17,,20.76181225,77.19211567
+2017,4,11,16th week,Ratnagiri,Dengue,18,,17.2826079,73.4569787
+2017,4,14,34th week,Nanded,Acute Gastroenteritis,27,,19.09400875,77.48319215
+2017,4,29,29th week,Thane,Dengue,89,,19.1943294,72.9701779
+2017,5,2,29th week,Thane,Dengue,56,,19.1943294,72.9701779
+2017,5,3,18th week,Satara,Acute Diarrhoeal Disease,71,,17.63612885,74.29827808
+2017,5,12,39th week,Pune,Dengue,26,,18.521428,73.8544541
+2017,5,15,20th week,Jalgaon,Acute Diarrhoeal Disease,43,,20.84288265,75.52612464
+2017,5,16,20th week,Wardha,Acute Diarrhoeal Disease,232,,20.82562315,78.6131455
+2017,5,19,21st week,Chandrapur,Acute Diarrhoeal Disease,92,,20.0967555,79.50454752
+2017,5,27,22nd week,Jalgaon,Acute Diarrhoeal Disease,110,,20.84288265,75.52612464
+2017,6,1,23rd week,Sindhudurg,Malaria,93,,16.1357193,73.6522086
+2017,6,3,23rd week,Aurangabad,Acute Diarrhoeal Disease,181,,19.877263,75.3390241
+2017,6,5,24th week,Satara,Chikungunya,32,,17.63612885,74.29827808
+2017,6,6,29th week,Thane,Malaria,15,1.0,19.1943294,72.9701779
+2017,6,12,25th week,Osmanabad,Acute Diarrhoeal Disease,368,,18.16984395,76.11796321
+2017,6,12,39th week,Pune,Chikungunya,128,,18.521428,73.8544541
+2017,6,19,25th week,Satara,Chikungunya,52,,17.63612885,74.29827808
+2017,6,22,26th week,Nagpur,Acute Diarrhoeal Disease,100,,21.1498134,79.0820556
+2017,6,23,26th week,Kolhapur,Acute Diarrhoeal Disease,25,,16.7028412,74.2405329
+2017,6,25,26th week,Sindhudurg,Acute Diarrhoeal Disease,16,,16.1357193,73.6522086
+2017,6,26,28th week,Washim,Acute Gastroenteritis,21,,20.28741775,77.2369655
+2017,6,28,27th week,Aurangabad,Acute Diarrhoeal Disease,83,,19.877263,75.3390241
+2017,7,3,29th week,Latur,Acute Diarrhoeal Disease,17,1.0,18.35159075,76.75542361
+2017,7,3,27th week,Satara,Chikungunya,53,,17.63612885,74.29827808
+2017,7,11,29th week,Osmanabad,Cholera,3,,18.16984395,76.11796321
+2017,7,13,28th week,Ratnagiri,Cholera,83,,17.2826079,73.4569787
+2017,7,17,30th week,Kolhapur,Acute Diarrhoeal Disease,41,,16.7028412,74.2405329
+2017,7,20,30th week,Gadchiroli,Malaria,127,1.0,19.75907035,80.16228073
+2017,7,25,36th week,Kolhapur,Malaria,6,,16.7028412,74.2405329
+2017,7,29,39th week,Pune,Dengue,8,1.0,18.521428,73.8544541
+2017,8,4,32nd week,Gadchiroli,Malaria,4,1.0,19.75907035,80.16228073
+2017,8,7,44th week,Palghar,Acute Encephalitis Syndrome,18,1.0,19.684661,72.82491116
+2017,8,16,36th week,Sangli,Dengue,11,,17.1726928,74.58676543
+2017,8,18,33rd week,Nagpur,Chikungunya,38,,21.1498134,79.0820556
+2017,8,18,33rd week,Satara,Dengue,26,,17.63612885,74.29827808
+2017,8,19,39th week,Pune,Dengue,40,,18.521428,73.8544541
+2017,8,19,40th week,Sangli,Dengue,58,,17.1726928,74.58676543
+2017,8,23,35th week,Sindhudurg,Malaria,11,,16.1357193,73.6522086
+2017,8,29,39th week,Pune,Dengue,6,1.0,18.521428,73.8544541
+2017,9,3,36th week,Jalgaon,Acute Diarrhoeal Disease,20,1.0,20.84288265,75.52612464
+2017,9,3,37th week,Latur,Acute Diarrhoeal Disease,12,,18.35159075,76.75542361
+2017,9,3,37th week,Latur,Acute Diarrhoeal Disease,22,,18.35159075,76.75542361
+2017,9,4,39th week,Pune,Chikungunya,10,,18.521428,73.8544541
+2017,9,4,36th week,Sangli,Acute Diarrhoeal Disease,40,,17.1726928,74.58676543
+2017,9,6,36th week,Beed,Acute Gastroenteritis,14,,18.9918442,75.909784
+2017,9,6,37th week,Wardha,Acute Diarrhoeal Disease,15,,20.82562315,78.6131455
+2017,9,12,37th week,Aurangabad,Dengue,18,,19.877263,75.3390241
+2017,9,13,39th week,Nashik,Acute Diarrhoeal Disease,33,,20.0112475,73.7902364
+2017,9,14,42nd week,Satara,Chikungunya,16,,17.63612885,74.29827808
+2017,9,14,41st week,Thane,Malaria,1,1.0,19.1943294,72.9701779
+2017,9,15,38th week,Nagpur,Dengue,5,,21.1498134,79.0820556
+2017,9,16,38th week,Sindhudurg,Malaria,5,,16.1357193,73.6522086
+2017,9,17,38th week,Ahmednagar,Chikungunya,28,,19.1627725,74.8580243
+2017,9,19,39th week,Kolhapur,Acute Diarrhoeal Disease,107,,16.7028412,74.2405329
+2017,9,23,39th week,Aurangabad,Dengue,25,,19.877263,75.3390241
+2017,9,23,41st week,Thane,Dengue,7,1.0,19.1943294,72.9701779
+2017,9,25,39th week,Beed,Dengue And Chikungunya,25,,18.9918442,75.909784
+2017,9,28,39th week,Pune,Dengue,13,2.0,18.521428,73.8544541
+2017,9,28,40th week,Sangli,Acute Diarrhoeal Disease,19,,17.1726928,74.58676543
+2017,9,30,41st week,Jalgaon,Dengue,8,,20.84288265,75.52612464
+2017,10,1,42nd week,Nashik,Dengue,7,1.0,20.0112475,73.7902364
+2017,10,1,47th week,Satara,Dengue,18,,17.63612885,74.29827808
+2017,10,4,40th week,Nagpur,Dengue,529,4.0,21.1498134,79.0820556
+2017,10,6,42nd week,Pune,Acute Encephalitis Syndrome,9,,18.521428,73.8544541
+2017,10,7,41st week,Osmanabad,Acute Encephalitis Syndrome,24,,18.16984395,76.11796321
+2017,10,9,45th week,Thane,Dengue,24,3.0,19.1943294,72.9701779
+2017,10,14,45th week,Satara,Dengue,23,,17.63612885,74.29827808
+2017,10,14,45th week,Satara,Dengue,28,,17.63612885,74.29827808
+2017,10,19,43rd week,Beed,Dengue,50,2.0,18.9918442,75.909784
+2017,10,20,47th week,Satara,Chikungunya,10,,17.63612885,74.29827808
+2017,10,21,43rd week,Nagpur,Acute Gastroenteritis,55,,21.1498134,79.0820556
+2017,10,23,43rd week,Parbhani,Acute Encephalitis Syndrome,10,,19.29031365,76.60290343
+2017,10,26,47th week,Sangli,Chikungunya,17,,17.1726928,74.58676543
+2017,10,27,47th week,Satara,Dengue,16,,17.63612885,74.29827808
+2017,10,28,44th week,Beed,Dengue,19,1.0,18.9918442,75.909784
+2017,10,28,47th week,Pune,Dengue,1,1.0,18.521428,73.8544541
+2017,11,1,45th week,Nagpur,Acute Diarrhoeal Disease,27,,21.1498134,79.0820556
+2017,11,1,44th week,Parbhani,Acute Gastroenteritis,32,,19.29031365,76.60290343
+2017,11,2,44th week,Parbhani,Dengue,14,,19.29031365,76.60290343
+2017,11,6,47th week,Pune,Dengue,3,1.0,18.521428,73.8544541
+2017,11,7,45th week,Palghar,Suspected Dengue,7,1.0,19.684661,72.82491116
+2017,11,8,46th week,Ahmednagar,Dengue,10,1.0,19.1627725,74.8580243
+2017,11,9,46th week,Jalgaon,Chikungunya,40,,20.84288265,75.52612464
+2017,11,10,46th week,Aurangabad,Cholera,5825,,19.877263,75.3390241
+2017,11,10,47th week,Jalgaon,Suspected Dengue And Chikungunya,49,1.0,20.84288265,75.52612464
+2017,11,13,47th week,Nashik,Chikungunya,60,,20.0112475,73.7902364
+2017,11,13,49th week,Palghar,Dengue,20,,19.684661,72.82491116
+2017,11,14,47th week,Kolhapur,Dengue,4,1.0,16.7028412,74.2405329
+2017,11,17,46th week,Beed,Chikungunya,21,,18.9918442,75.909784
+2017,11,17,47th week,Nashik,Acute Diarrhoeal Disease,251,,20.0112475,73.7902364
+2017,11,21,47th week,Kolhapur,Dengue,1,1.0,16.7028412,74.2405329
+2017,11,23,50th week,Sangli,Chikungunya,28,,17.1726928,74.58676543
+2017,11,27,50th week,Sangli,Chikungunya,15,,17.1726928,74.58676543
+2017,11,30,48th week,Beed,Dengue,6,,18.9918442,75.909784
+2017,12,2,51st week,Jalna,Chikungunya,11,,19.91883295,75.87085986
+2017,12,8,50th week,Sangli,Chikungunya,10,,17.1726928,74.58676543
+2017,12,11,2nd week,Osmanabad,Chikungunya,17,,18.16984395,76.11796321
+2017,12,12,51st week,Sindhudurg,Dengue,6,,16.1357193,73.6522086
+2017,12,13,52nd week,Sangli,Chikungunya,13,,17.1726928,74.58676543
+2017,12,14,51st week,Nandurbar,Chikungunya,13,,21.51450155,74.54070115
+2017,12,15,51st week,Sangli,Acute Diarrhoeal Disease,32,,17.1726928,74.58676543
+2017,12,17,51st week,Sangli,Acute Diarrhoeal Disease,21,,17.1726928,74.58676543
+2017,12,18,2nd week,Latur,Acute Diarrhoeal Disease,41,,18.35159075,76.75542361
+2017,12,31,1st week,Gadchiroli,Malaria,13,1.0,19.75907035,80.16228073
+2018,1,16,4th week,Jalna,Dengue,11,,19.91883295,75.87085986
+2018,2,21,10th week,Nashik,Dengue,4,1.0,20.0112475,73.7902364
+2018,3,20,14th week,Hingoli,Dengue,17,,19.54140965,77.17376601
+2018,4,2,17th week,Jalna,Dengue,18,1.0,19.91883295,75.87085986
+2018,4,5,15th week,Yavatmal,Cholera,4,,20.32570375,78.11691397
+2018,4,13,17th week,Sangli,Acute Diarrhoeal Disease,47,,17.1726928,74.58676543
+2018,4,14,27th week,Pune,Chikungunya,18,,18.521428,73.8544541
+2018,4,17,18th week,Ahmednagar,Dengue,16,,19.1627725,74.8580243
+2018,4,17,17th week,Akola,Cholera,13,,20.76181225,77.19211567
+2018,4,17,20th week,Nashik,Chikungunya,66,,20.0112475,73.7902364
+2018,4,21,20th week,Latur,Acute Diarrhoeal Disease,120,,18.35159075,76.75542361
+2018,4,26,20th week,Nanded,Acute Diarrhoeal Disease,56,,19.09400875,77.48319215
+2018,4,28,18th week,Yavatmal,Acute Diarrhoeal Disease,6,,20.32570375,78.11691397
+2018,5,3,19th week,Palghar,Acute Diarrhoeal Disease,19,,19.684661,72.82491116
+2018,5,5,27th week,Nashik,Chikungunya,137,,20.0112475,73.7902364
+2018,5,8,19th week,Amravati,Acute Diarrhoeal Disease,21,,20.9521098,77.7333168
+2018,5,11,20th week,Osmanabad,Dengue,11,,18.16984395,76.11796321
+2018,5,11,23rd week,Satara,Chikungunya,9,,17.63612885,74.29827808
+2018,5,14,21st week,Satara,Acute Diarrhoeal Disease,88,2.0,17.63612885,74.29827808
+2018,5,15,29th week,Chandrapur,Dengue,77,,20.0967555,79.50454752
+2018,5,17,21st week,Palghar,Acute Diarrhoeal Disease,59,,19.684661,72.82491116
+2018,5,19,24th week,Sangli,Dengue,14,,17.1726928,74.58676543
+2018,5,19,25th week,Sholapur,Dengue,7,1.0,17.6912883,75.8841635
+2018,5,23,22nd week,Kolhapur,Chikungunya,9,,16.7028412,74.2405329
+2018,5,25,22nd week,Nanded,Acute Diarrhoeal Disease,34,,19.09400875,77.48319215
+2018,5,28,31st week,Nashik,Cholera,195,3.0,20.0112475,73.7902364
+2018,6,3,23rd week,Parbhani,Acute Diarrhoeal Disease,35,,19.29031365,76.60290343
+2018,6,4,24th week,Nanded,Acute Diarrhoeal Disease,38,,19.09400875,77.48319215
+2018,6,8,27th week,Satara,Dengue,26,,17.63612885,74.29827808
+2018,6,10,25th week,Kolhapur,Dengue,5,1.0,16.7028412,74.2405329
+2018,6,11,31st week,Kolhapur,Dengue,170,2.0,16.7028412,74.2405329
+2018,6,13,27th week,Kolhapur,Dengue,69,,16.7028412,74.2405329
+2018,6,17,25th week,Jalna,Acute Diarrhoeal Disease,62,,19.91883295,75.87085986
+2018,6,21,26th week,Amravati,Cholera,27,,20.9521098,77.7333168
+2018,6,21,25th week,Kolhapur,Acute Diarrhoeal Disease,45,,16.7028412,74.2405329
+2018,6,25,26th week,Palghar,Dengue,10,,19.684661,72.82491116
+2018,6,25,27th week,Sangli,Dengue,10,1.0,17.1726928,74.58676543
+2018,6,26,27th week,Yavatmal,Cholera,3,,20.32570375,78.11691397
+2018,6,27,26th week,Akola,Acute Diarrhoeal Disease,13,,20.76181225,77.19211567
+2018,6,27,26th week,Amravati,Acute Diarrhoeal Disease,32,,20.9521098,77.7333168
+2018,6,29,28th week,Bhandara,Acute Encephalitis Syndrome,1,1.0,21.12304765,79.79390882
+2018,6,29,26th week,Thane,Suspected Dengue,16,,19.1943294,72.9701779
+2018,7,1,29th week,Sangli,Dengue,13,,17.1726928,74.58676543
+2018,7,3,30th week,Ahmednagar,Acute Diarrhoeal Disease,82,,19.1627725,74.8580243
+2018,7,8,27th week,Nashik,Acute Diarrhoeal Disease,75,,20.0112475,73.7902364
+2018,7,10,29th week,Chandrapur,Dengue,35,,20.0967555,79.50454752
+2018,7,10,46th week,Nagpur,Acute Diarrhoeal Disease,65,,21.1498134,79.0820556
+2018,7,10,28th week,Nashik,Acute Diarrhoeal Disease,61,,20.0112475,73.7902364
+2018,7,11,29th week,Yavatmal,Acute Diarrhoeal Disease,15,,20.32570375,78.11691397
+2018,7,12,29th week,Nashik,Chikungunya,28,,20.0112475,73.7902364
+2018,7,12,28th week,Raigad,Acute Diarrhoeal Disease,50,,18.4928092,73.13807095
+2018,7,14,29th week,Gadchiroli,Malaria,15,1.0,19.75907035,80.16228073
+2018,7,18,30th week,Chandrapur,Acute Diarrhoeal Disease,22,,20.0967555,79.50454752
+2018,7,23,30th week,Amravati,Acute Diarrhoeal Disease,9,1.0,20.9521098,77.7333168
+2018,8,4,31st week,Nashik,Chikungunya,73,,20.0112475,73.7902364
+2018,8,6,40th week,Satara,Dengue,39,,17.63612885,74.29827808
+2018,8,13,46th week,Nagpur,Acute Diarrhoeal Disease,24,,21.1498134,79.0820556
+2018,8,13,40th week,Wardha,Dengue,62,2.0,20.82562315,78.6131455
+2018,8,16,35th week,Satara,Dengue,13,,17.63612885,74.29827808
+2018,8,23,35th week,Amravati,Acute Gastroenteritis,17,,20.9521098,77.7333168
+2018,8,23,46th week,Nagpur,Dengue,18,1.0,21.1498134,79.0820556
+2018,8,24,35th week,Satara,Chikungunya,7,,17.63612885,74.29827808
+2018,8,28,35th week,Satara,Chikungunya,7,,17.63612885,74.29827808
+2018,8,28,40th week,Satara,Chikungunya,16,,17.63612885,74.29827808
+2018,8,31,50th week,Satara,Chikungunya,7,,17.63612885,74.29827808
+2018,9,1,35th week,Gadchiroli,Acute Diarrhoeal Disease,62,2.0,19.75907035,80.16228073
+2018,9,2,35th week,Aurangabad,Dengue,4,1.0,19.877263,75.3390241
+2018,9,5,44th week,Sangli,Acute Diarrhoeal Disease,17,,17.1726928,74.58676543
+2018,9,6,36th week,Jalgaon,Cholera,32,2.0,20.84288265,75.52612464
+2018,9,11,46th week,Nagpur,Dengue,52,1.0,21.1498134,79.0820556
+2018,9,17,40th week,Beed,Dengue,10,1.0,18.9918442,75.909784
+2018,9,18,46th week,Nagpur,Dengue,15,,21.1498134,79.0820556
+2018,9,23,40th week,Pune,Dengue,51,,18.521428,73.8544541
+2018,9,29,50th week,Satara,Dengue,64,,17.63612885,74.29827808
+2018,10,2,40th week,Pune,Chikungunya,33,,18.521428,73.8544541
+2018,10,4,48th week,Pune,Dengue,51,,18.521428,73.8544541
+2018,10,5,47th week,Nashik,Dengue,14,3.0,20.0112475,73.7902364
+2018,10,15,42nd week,Amravati,Acute Diarrhoeal Disease,17,,20.9521098,77.7333168
+2018,10,19,42nd week,Nandurbar,Cholera,43,1.0,21.51450155,74.54070115
+2018,10,25,44th week,Amravati,Dengue,17,,20.9521098,77.7333168
+2018,10,25,46th week,Sholapur,Dengue,16,1.0,17.6912883,75.8841635
+2018,10,25,44th week,Thane,Acute Diarrhoeal Disease,30,,19.1943294,72.9701779
+2018,10,27,44th week,Gadchiroli,Malaria,114,1.0,19.75907035,80.16228073
+2018,10,28,2nd week,Nashik,Dengue,27,1.0,20.0112475,73.7902364
+2018,10,28,43rd week,Yavatmal,Acute Diarrhoeal Disease,45,,20.32570375,78.11691397
+2018,10,29,47th week,Nashik,Chikungunya,30,,20.0112475,73.7902364
+2018,10,31,46th week,Sholapur,Dengue,7,1.0,17.6912883,75.8841635
+2018,11,2,44th week,Amravati,Acute Diarrhoeal Disease,17,,20.9521098,77.7333168
+2018,11,2,44th week,Kolhapur,Acute Diarrhoeal Disease,34,,16.7028412,74.2405329
+2018,11,5,47th week,Kolhapur,Acute Diarrhoeal Disease,71,,16.7028412,74.2405329
+2018,11,26,50th week,Nagpur,Acute Diarrhoeal Disease,91,,21.1498134,79.0820556
+2018,11,30,48th week,Akola,Dengue,14,,20.76181225,77.19211567
+2018,12,11,50th week,Akola,Dengue,8,,20.76181225,77.19211567
+2018,12,26,1st week,Sindhudurg,Acute Diarrhoeal Disease,11,,16.1357193,73.6522086
+2019,1,7,2nd week,Gadchiroli,Malaria,3,1.0,19.75907035,80.16228073
+2019,1,15,4th week,Thane,Dengue,9,1.0,19.1943294,72.9701779
+2019,2,27,9th week,Kolhapur,Dengue,7,1.0,16.7028412,74.2405329
+2019,3,30,13th week,Ratnagiri,Acute Diarrhoeal Disease,45,,17.2826079,73.4569787
+2019,5,13,24th week,Sangli,Chikungunya,10,,17.1726928,74.58676543
+2019,5,19,23rd week,Buldhana,Acute Diarrhoeal Disease,48,,20.562845,76.40869861
+2019,5,20,23rd week,Raigad,Dengue,24,,18.4928092,73.13807095
+2019,5,24,23rd week,Palghar,Dengue,8,,19.684661,72.82491116
+2019,5,29,24th week,Sangli,Dengue,12,,17.1726928,74.58676543
+2019,6,1,22nd week,Raigad,Acute Diarrhoeal Disease,53,,18.4928092,73.13807095
+2019,6,3,29th week,Satara,Dengue,28,,17.63612885,74.29827808
+2019,6,4,24th week,Sangli,Malaria,7,,17.1726928,74.58676543
+2019,6,5,24th week,Chandrapur,Acute Diarrhoeal Disease,142,,20.0967555,79.50454752
+2019,6,15,25th week,Kolhapur,Dengue,7,,16.7028412,74.2405329
+2019,6,20,25th week,Sangli,Acute Diarrhoeal Disease,58,,17.1726928,74.58676543
+2019,6,24,26th week,Gadchiroli,Acute Diarrhoeal Disease,11,,19.75907035,80.16228073
+2019,6,26,26th week,Raigad,Dengue,15,,18.4928092,73.13807095
+2019,6,26,26th week,Ratnagiri,Acute Diarrhoeal Disease,26,,17.2826079,73.4569787
+2019,6,28,25th week,Satara,Dengue,6,,17.63612885,74.29827808
+2019,6,28,29th week,Thane,Suspected Dengue,5,1.0,19.1943294,72.9701779
+2019,7,1,28th week,Thane,Dengue,5,1.0,19.1943294,72.9701779
+2019,7,3,41st week,Bhandara,Acute Encephalitis Syndrome,4,1.0,21.12304765,79.79390882
+2019,7,6,28th week,Sindhudurg,Malaria,1,1.0,16.1357193,73.6522086
+2019,7,8,28th week,Amravati,Acute Diarrhoeal Disease,16,,20.9521098,77.7333168
+2019,7,15,29th week,Gadchiroli,Acute Diarrhoeal Disease,24,,19.75907035,80.16228073
+2019,7,15,42nd week,Latur,Dengue,28,,18.35159075,76.75542361
+2019,7,19,30th week,Palghar,Acute Diarrhoeal Disease,9,,19.684661,72.82491116
+2019,7,20,36th week,Thane,Dengue,61,4.0,19.1943294,72.9701779
+2019,7,30,36th week,Satara,Dengue,6,,17.63612885,74.29827808
+2019,8,3,40th week,Pune,Dengue,82,,18.521428,73.8544541
+2019,8,5,32nd week,Nagpur,Acute Diarrhoeal Disease,12,,21.1498134,79.0820556
+2019,8,8,43rd week,Nagpur,Acute Diarrhoeal Disease,15,,21.1498134,79.0820556
+2019,8,8,41st week,Pune,Dengue,2,,18.521428,73.8544541
+2019,8,10,34th week,Satara,Dengue,15,,17.63612885,74.29827808
+2019,8,11,35th week,Palghar,Dengue,143,,19.684661,72.82491116
+2019,8,12,34th week,Chandrapur,Malaria,83,,20.0967555,79.50454752
+2019,8,13,33rd week,Nagpur,Acute Encephalitis Syndrome,1,1.0,21.1498134,79.0820556
+2019,8,16,36th week,Thane,Dengue,4,1.0,19.1943294,72.9701779
+2019,8,16,35th week,Wardha,Acute Encephalitis Syndrome,9,1.0,20.82562315,78.6131455
+2019,8,18,34th week,Chandrapur,Acute Diarrhoeal Disease,84,,20.0967555,79.50454752
+2019,8,18,34th week,Kolhapur,Dengue,2,1.0,16.7028412,74.2405329
+2019,8,20,35th week,Ahmednagar,Dengue,32,,19.1627725,74.8580243
+2019,8,21,36th week,Thane,Malaria,7,1.0,19.1943294,72.9701779
+2019,8,25,35th week,Kolhapur,Dengue,5,1.0,16.7028412,74.2405329
+2019,8,26,35th week,Ahmednagar,Dengue,40,,19.1627725,74.8580243
+2019,8,27,38th week,Satara,Dengue,26,,17.63612885,74.29827808
+2019,8,28,35th week,Nagpur,Dengue,23,1.0,21.1498134,79.0820556
+2019,8,29,35th week,Kolhapur,Malaria,3,,16.7028412,74.2405329
+2019,8,30,37th week,Thane,Dengue,6,1.0,19.1943294,72.9701779
+2019,9,1,39th week,Pune,Dengue,44,,18.521428,73.8544541
+2019,9,3,37th week,Aurangabad,Dengue,53,1.0,19.877263,75.3390241
+2019,9,3,42nd week,Latur,Dengue,9,,18.35159075,76.75542361
+2019,9,5,37th week,Sindhudurg,Dengue,8,,16.1357193,73.6522086
+2019,9,6,38th week,Jalna,Dengue,9,1.0,19.91883295,75.87085986
+2019,9,7,37th week,Parbhani,Dengue,32,1.0,19.29031365,76.60290343
+2019,9,10,39th week,Osmanabad,Chikungunya,46,,18.16984395,76.11796321
+2019,9,10,44th week,Thane,Dengue,25,,19.1943294,72.9701779
+2019,9,12,38th week,Aurangabad,Dengue,67,3.0,19.877263,75.3390241
+2019,9,13,41st week,Sangli,Dengue,33,2.0,17.1726928,74.58676543
+2019,9,20,45th week,Sholapur,Dengue,11,1.0,17.6912883,75.8841635
+2019,9,21,39th week,Nandurbar,Dengue,26,2.0,21.51450155,74.54070115
+2019,9,21,39th week,Wardha,Dengue And Chikungunya,12,1.0,20.82562315,78.6131455
+2019,9,23,42nd week,Raigad,Acute Diarrhoeal Disease,32,,18.4928092,73.13807095
+2019,9,25,39th week,Ahmednagar,Dengue,20,,19.1627725,74.8580243
+2019,9,25,40th week,Amravati,Dengue And Chikungunya,4,,20.9521098,77.7333168
+2019,9,25,39th week,Kolhapur,Dengue,6,,16.7028412,74.2405329
+2019,9,27,40th week,Jalgaon,Dengue,42,1.0,20.84288265,75.52612464
+2019,9,29,40th week,Pune,Acute Diarrhoeal Disease,45,,18.521428,73.8544541
+2019,9,30,40th week,Nandurbar,Dengue,26,,21.51450155,74.54070115
+2019,10,7,51st week,Chandrapur,Dengue,34,2.0,20.0967555,79.50454752
+2019,10,12,42nd week,Ahmednagar,Dengue,27,1.0,19.1627725,74.8580243
+2019,10,14,43rd week,Jalgaon,Dengue,26,1.0,20.84288265,75.52612464
+2019,10,14,43rd week,Sholapur,Dengue,10,,17.6912883,75.8841635
+2019,10,17,43rd week,Nashik,Cholera,289,,20.0112475,73.7902364
+2019,10,19,46th week,Kolhapur,Dengue,7,2.0,16.7028412,74.2405329
+2019,10,22,43rd week,Sangli,Cholera,111,3.0,17.1726928,74.58676543
+2019,10,24,44th week,Buldhana,Dengue,98,,20.562845,76.40869861
+2019,10,24,46th week,Jalgaon,Dengue,8,1.0,20.84288265,75.52612464
+2019,10,25,45th week,Pune,Dengue And Chikungunya,4,,18.521428,73.8544541
+2019,10,31,45th week,Sangli,Acute Diarrhoeal Disease,67,,17.1726928,74.58676543
+2019,11,1,45th week,Sangli,Cholera,112,,17.1726928,74.58676543
+2019,11,7,46th week,Bhandara,Acute Diarrhoeal Disease,19,,21.12304765,79.79390882
+2019,11,13,47th week,Beed,Dengue,16,,18.9918442,75.909784
+2019,11,22,49th week,Palghar,Dengue,16,,19.684661,72.82491116
+2019,11,25,48th week,Kolhapur,Chikungunya,8,,16.7028412,74.2405329
+2019,11,28,49th week,Kolhapur,Acute Diarrhoeal Disease,24,,16.7028412,74.2405329
+2019,12,11,51st week,Chandrapur,Malaria,10,1.0,20.0967555,79.50454752
+2019,12,13,51st week,Kolhapur,Chikungunya,7,,16.7028412,74.2405329
+2020,1,16,4th week,Chandrapur,Malaria,23,1.0,20.0967555,79.50454752
+2020,1,16,3rd week,Kolhapur,Chikungunya,11,,16.7028412,74.2405329
+2020,1,18,4th week,Kolhapur,Dengue,2,1.0,16.7028412,74.2405329
+2020,1,18,5th week,Satara,Dengue,6,,17.63612885,74.29827808
+2020,1,20,5th week,Thane,Dengue,6,,19.1943294,72.9701779
+2020,1,29,5th week,Kolhapur,Chikungunya,2,,16.7028412,74.2405329
+2020,2,1,5th week,Amravati,Acute Diarrhoeal Disease,11,,20.9521098,77.7333168
+2020,2,6,7th week,Kolhapur,Acute Diarrhoeal Disease,56,,16.7028412,74.2405329
+2020,2,19,8th week,Jalgaon,Acute Diarrhoeal Disease,20,,20.84288265,75.52612464
+2020,2,22,9th week,Sindhudurg,Acute Diarrhoeal Disease,49,,16.1357193,73.6522086
+2020,4,3,16th week,Gadchiroli,Malaria,14,1.0,19.75907035,80.16228073
+2020,4,7,18th week,Chandrapur,Malaria,35,2.0,20.0967555,79.50454752
+2020,4,21,17th week,Kolhapur,Acute Diarrhoeal Disease,607,,16.7028412,74.2405329
+2020,4,22,21st week,Washim,Dengue,6,,20.28741775,77.2369655
+2020,5,23,21st week,Chandrapur,Dengue,5,,20.0967555,79.50454752
+2020,6,1,23rd week,Kolhapur,Cholera,199,,16.7028412,74.2405329
+2020,6,1,49th week,Pune,Dengue,5,,18.521428,73.8544541
+2020,6,21,26th week,Kolhapur,Acute Diarrhoeal Disease,39,,16.7028412,74.2405329
+2020,6,28,27th week,Jalgaon,Acute Diarrhoeal Disease,74,,20.84288265,75.52612464
+2020,7,18,31st week,Gadchiroli,Malaria,3,1.0,19.75907035,80.16228073
+2020,7,19,31st week,Gadchiroli,Malaria,2,1.0,19.75907035,80.16228073
+2020,7,20,45th week,Kolhapur,Chikungunya,11,,16.7028412,74.2405329
+2020,7,26,31st week,Gadchiroli,Malaria,5,1.0,19.75907035,80.16228073
+2020,8,7,36th week,Wardha,Dengue,6,,20.82562315,78.6131455
+2020,8,24,36th week,Amravati,Acute Diarrhoeal Disease,68,,20.9521098,77.7333168
+2020,9,16,53rd week,Beed,Chikungunya,15,,18.9918442,75.909784
+2020,9,24,40th week,Amravati,Dengue,5,,20.9521098,77.7333168
+2020,10,5,53rd week,Parbhani,Acute Diarrhoeal Disease,66,,19.29031365,76.60290343
+2020,10,16,53rd week,Beed,Chikungunya,10,,18.9918442,75.909784
+2020,10,22,48th week,Wardha,Dengue,4,,20.82562315,78.6131455
+2020,10,23,44th week,Gadchiroli,Malaria,8,1.0,19.75907035,80.16228073
+2020,10,27,48th week,Pune,Chikungunya,7,,18.521428,73.8544541
+2020,10,31,48th week,Osmanabad,Dengue And Chikungunya,7,,18.16984395,76.11796321
+2020,11,3,46th week,Ahmednagar,Chikungunya,40,,19.1627725,74.8580243
+2020,11,3,46th week,Ahmednagar,Chikungunya,25,,19.1627725,74.8580243
+2020,11,4,48th week,Satara,Dengue,30,,17.63612885,74.29827808
+2020,11,6,48th week,Nashik,Chikungunya,32,,20.0112475,73.7902364
+2020,11,9,48th week,Satara,Chikungunya,5,,17.63612885,74.29827808
+2020,11,11,48th week,Osmanabad,Dengue,9,,18.16984395,76.11796321
+2020,11,13,49th week,Satara,Dengue,27,,17.63612885,74.29827808
+2020,11,18,48th week,Pune,Dengue,16,1.0,18.521428,73.8544541
+2020,11,23,48th week,Ratnagiri,Cholera,65,,17.2826079,73.4569787
+2020,11,24,49th week,Satara,Chikungunya,7,,17.63612885,74.29827808
+2020,12,2,49th week,Akola,Suspected Dengue,40,,20.76181225,77.19211567
+2020,12,4,50th week,Nashik,Chikungunya,8,,20.0112475,73.7902364
+2020,12,7,52nd week,Kolhapur,Acute Diarrhoeal Disease,72,,16.7028412,74.2405329
+2020,12,7,52nd week,Satara,Acute Diarrhoeal Disease,116,,17.63612885,74.29827808
+2020,12,18,52nd week,Ahmednagar,Chikungunya,14,,19.1627725,74.8580243
+2020,12,18,52nd week,Nashik,Chikungunya,9,,20.0112475,73.7902364
+2020,12,28,53rd week,Amravati,Acute Diarrhoeal Disease,53,,20.9521098,77.7333168
+2021,1,6,5th week,Thane,Malaria,2,1.0,19.1943294,72.9701779
+2021,1,20,3rd week,Gadchiroli,Malaria,2,1.0,19.75907035,80.16228073
+2021,1,25,5th week,Satara,Chikungunya,20,,17.63612885,74.29827808
+2021,1,26,4th week,Gadchiroli,Malaria,10,1.0,19.75907035,80.16228073
+2021,1,30,6th week,Thane,Chikungunya,2,,19.1943294,72.9701779
+2021,2,5,6th week,Satara,Chikungunya,19,,17.63612885,74.29827808
+2021,2,8,20th week,Pune,Chikungunya,25,,18.521428,73.8544541
+2021,2,16,7th week,Satara,Dengue,19,,17.63612885,74.29827808
+2021,3,18,20th week,Nashik,Chikungunya,11,,20.0112475,73.7902364
+2021,3,21,12th week,Satara,Acute Diarrhoeal Disease,80,,17.63612885,74.29827808
+2021,3,23,16th week,Ahmednagar,Chikungunya,3,1.0,19.1627725,74.8580243
+2021,4,4,16th week,Ahmednagar,Chikungunya,13,,19.1627725,74.8580243
+2021,4,5,16th week,Satara,Dengue,31,1.0,17.63612885,74.29827808
+2021,4,15,16th week,Satara,Dengue,7,,17.63612885,74.29827808
+2021,4,29,20th week,Thane,Dengue,2,1.0,19.1943294,72.9701779
+2021,5,2,19th week,Thane,Malaria,2,1.0,19.1943294,72.9701779
+2021,5,19,20th week,Nashik,Chikungunya,6,,20.0112475,73.7902364
+2021,6,1,22nd week,Pune,Chikungunya,6,,18.521428,73.8544541
+2021,6,2,23rd week,Osmanabad,Dengue Fever,7,1.0,18.16984395,76.11796321
+2021,6,3,22nd week,Bhandara,Acute Diarrhoeal Disease,108,,21.12304765,79.79390882
+2021,6,7,35th week,Pune,Dengue,23,,18.521428,73.8544541
+2021,6,7,35th week,Pune,Chikungunya,42,,18.521428,73.8544541
+2021,6,7,31st week,Wardha,Dengue,4,,20.82562315,78.6131455
+2021,6,11,31st week,Raigad,Dengue,18,,18.4928092,73.13807095
+2021,6,15,25th week,Kolhapur,Dengue,5,3.0,16.7028412,74.2405329
+2021,6,18,30th week,Nasik,Chikungunya,53,,20.0112475,73.7902364
+2021,6,19,25th week,Nandurbar,Acute Diarrhoeal Disease,36,,21.51450155,74.54070115
+2021,6,19,26th week,Nandurbar,Acute Diarrhoeal Disease,7,,21.51450155,74.54070115
+2021,6,24,26th week,Pune,Dengue,6,,18.521428,73.8544541
+2021,6,25,26th week,Aurangabad,Suspected Dengue,5,1.0,19.877263,75.3390241
+2021,6,25,25th week,Sindhudurg,Dengue,62,,16.1357193,73.6522086
+2021,7,1,27th week,Amravati,Dengue,3,1.0,20.9521098,77.7333168
+2021,7,1,30th week,Buldhana,Dengue,7,,20.562845,76.40869861
+2021,7,3,29th week,Chandrapur,Dengue,58,1.0,20.0967555,79.50454752
+2021,7,7,27th week,Ahmednagar,Chikungunya,11,,19.1627725,74.8580243
+2021,7,10,29th week,Nagpur,Dengue,4,1.0,21.1498134,79.0820556
+2021,7,11,31st week,Amravati,Dengue,13,2.0,20.9521098,77.7333168
+2021,7,12,28th week,Amravati,Dengue,5,,20.9521098,77.7333168
+2021,7,14,31st week,Satara,Chikungunya,20,,17.63612885,74.29827808
+2021,7,16,28th week,Akola,Malaria,21,,20.76181225,77.19211567
+2021,7,16,31st week,Satara,Dengue,16,,17.63612885,74.29827808
+2021,7,22,30th week,Pune,Chikungunya,5,,18.521428,73.8544541
+2021,7,23,30th week,Osmanabad,Dengue,4,,18.16984395,76.11796321
+2021,7,24,30th week,Gadchiroli,Malaria,4,1.0,19.75907035,80.16228073
+2021,7,31,31st week,Gadchiroli,Malaria,28,1.0,19.75907035,80.16228073
+2021,8,2,31st week,Beed,Chikungunya,7,,18.9918442,75.909784
+2021,8,2,31st week,Kolhapur,Chikungunya,6,,16.7028412,74.2405329
+2021,8,3,34th week,Satara,Dengue,15,,17.63612885,74.29827808
+2021,8,7,33rd week,Chandrapur,Malaria,7,3.0,20.0967555,79.50454752
+2021,8,10,32nd week,Kolhapur,Acute Diarrhoeal Disease,215,,16.7028412,74.2405329
+2021,8,13,34th week,Pune,Chikungunya,7,,18.521428,73.8544541
+2021,8,13,32nd week,Thane,Chikungunya,6,,19.1943294,72.9701779
+2021,8,15,50th week,Satara,Chikungunya,18,,17.63612885,74.29827808
+2021,8,16,40th week,Chandrapur,Dengue,7,,20.0967555,79.50454752
+2021,8,17,33rd week,Thane,Dengue,5,,19.1943294,72.9701779
+2021,8,18,34th week,Amravati,Dengue,22,3.0,20.9521098,77.7333168
+2021,8,22,40th week,Chandrapur,Malaria,9,,20.0967555,79.50454752
+2021,8,30,35th week,Akola,Dengue,3,,20.76181225,77.19211567
+2021,9,2,36th week,Jalgaon,Dengue,54,1.0,20.84288265,75.52612464
+2021,9,14,50th week,Satara,Dengue,13,,17.63612885,74.29827808
+2021,9,18,39th week,Osmanabad,Chikungunya,15,,18.16984395,76.11796321
+2021,9,28,39th week,Gadchiroli,Dengue,16,1.0,19.75907035,80.16228073
+2021,9,29,40th week,Osmanabad,Chikungunya,5,1.0,18.16984395,76.11796321
+2021,10,1,42nd week,Thane,Dengue,5,1.0,19.1943294,72.9701779
+2021,10,3,40th week,Beed,Dengue Chikungunya,19,,18.9918442,75.909784
+2021,10,4,40th week,Gadchiroli,Dengue,4,1.0,19.75907035,80.16228073
+2021,10,13,41st week,Beed,Dengue,6,,18.9918442,75.909784
+2021,10,16,45th week,Satara,Dengue,14,,17.63612885,74.29827808
+2021,10,25,43rd week,Gadchiroli,Malaria,10,1.0,19.75907035,80.16228073
+2021,10,26,43rd week,Kolhapur,Acute Diarrhoeal Disease,103,,16.7028412,74.2405329
+2021,10,31,44th week,Thane,Dengue,1,1.0,19.1943294,72.9701779
+2021,11,1,44th week,Gadchiroli,Malaria,1,1.0,19.75907035,80.16228073
+2021,11,1,47th week,Thane,Dengue,1,1.0,19.1943294,72.9701779
+2021,11,7,45th week,Satara,Chikungunya,5,,17.63612885,74.29827808
+2021,11,8,45th week,Kolhapur,Cholera,66,,16.7028412,74.2405329
+2021,11,11,46th week,Raigad,Malaria,19,,18.4928092,73.13807095
+2021,11,12,46th week,Kolhapur,Cholera,3,,16.7028412,74.2405329
+2021,11,23,47th week,Nanded,Chikungunya,9,,19.09400875,77.48319215
+2021,11,24,48th week,Sindhudurg,Malaria,4,,16.1357193,73.6522086
+2021,12,7,49th week,Akola,Chikungunya,10,,20.76181225,77.19211567
+2021,12,8,49th week,Kolhapur,Acute Diarrhoeal Disease,29,,16.7028412,74.2405329
+2021,12,17,50th week,Kolhapur,Chikungunya,6,,16.7028412,74.2405329
+2021,12,20,51st week,Kolhapur,Acute Diarrhoeal Disease,12,1.0,16.7028412,74.2405329
+2022,1,10,2nd week,Gadchiroli,Malaria,7,2.0,19.75907035,80.16228073
+2022,2,9,6th week,Gadchiroli,Malaria,1,1.0,19.75907035,80.16228073
+2022,3,12,11th week,Akola,Chikungunya,9,,20.76181225,77.19211567
+2022,3,21,12th week,Raigad,Dengue,11,,18.4928092,73.13807095
+2022,4,23,20th week,Pune,Dengue,12,,18.521428,73.8544541
+2022,5,4,19th week,Sindhudurg,Malaria (PV),5,,16.1357193,73.6522086
+2022,5,6,19th week,Jalgaon,Dengue,9,1.0,20.84288265,75.52612464
+2022,5,16,20th week,Pune,Dengue,21,,18.521428,73.8544541
+2022,5,20,22nd week,Pune,Acute Diarrhoeal Disease,97,,18.521428,73.8544541
+2022,5,23,23rd week,Jalgaon,Chikungunya,9,,20.84288265,75.52612464
+2022,5,25,21st week,Chandrapur,Malaria,13,1.0,20.0967555,79.50454752
+2022,5,29,22nd week,Gadchiroli,Malaria,310,1.0,19.75907035,80.16228073
+2022,5,31,22nd week,Satara,Chikungunya,5,,17.63612885,74.29827808
+2022,6,1,22nd week,Nagpur,Acute Diarrhoeal Disease,41,,21.1498134,79.0820556
+2022,6,3,23rd week,Satara,Chikungunya,5,,17.63612885,74.29827808
+2022,6,4,23rd week,Chandrapur,Malaria,3,1.0,20.0967555,79.50454752
+2022,6,7,23rd week,Latur,Acute Diarrhoeal Disease,21,,18.35159075,76.75542361
+2022,6,13,24th week,Gondia,Malaria,47,1.0,21.455228,80.1962729
+2022,6,15,24th week,Nagpur,Acute Diarrhoeal Disease,47,,21.1498134,79.0820556

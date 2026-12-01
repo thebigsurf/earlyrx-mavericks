@@ -1,0 +1,26 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# build outputs
+frontend/dist/
+frontend/node_modules/
+*.log
+.pytest_cache/
+
+# backend runtime
+backend/.cache/
+backend/.state/
+
+frontend/public/demo.mp4
+
+frontend/tsconfig.tsbuildinfo
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/

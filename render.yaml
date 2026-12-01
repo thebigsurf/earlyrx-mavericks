@@ -1,0 +1,16 @@
+# One-click deploy on Render's free plan: the same container as docker compose, no keys needed.
+services:
+  - type: web
+    name: earlyrx
+    runtime: docker
+    dockerfilePath: ./infra/Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      # Render's proxy sets X-Forwarded-For; the per-client rate limit reads it only when this is on.
+      - key: TRUSTED_PROXY
+        value: "1"

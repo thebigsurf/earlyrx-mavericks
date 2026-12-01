@@ -1,0 +1,26 @@
+[
+  {
+    "distributor_id": "DIST01",
+    "name": "Sai Krupa Pharma Distributors",
+    "short_name": "Sai Krupa",
+    "address": "Dava Bazaar, Masjid Bunder, Mumbai (fictional demo distributor)",
+    "delivers": "today, by 4 pm",
+    "simulated": true
+  },
+  {
+    "distributor_id": "DIST02",
+    "name": "Mehta Medical Agencies",
+    "short_name": "Mehta",
+    "address": "Kurla West, Mumbai (fictional demo distributor)",
+    "delivers": "today, by 6 pm",
+    "simulated": true
+  },
+  {
+    "distributor_id": "DIST03",
+    "name": "Shree Ganesh Pharma",
+    "short_name": "Shree Ganesh",
+    "address": "Ghatkopar East, Mumbai (fictional demo distributor)",
+    "delivers": "tomorrow morning",
+    "simulated": true
+  }
+]

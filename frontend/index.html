@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="EarlyRx: chemists speak their medicine orders, distributors check them hands-free, and the orders become an early illness signal by pin code." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>EarlyRx</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("fs-theme");
+          document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+        } catch (e) {
+          /* storage blocked: follow the OS setting */
+        }
+      })();
+    </script>
+    <meta name="theme-color" content="#261657" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

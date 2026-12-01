@@ -1,0 +1,40 @@
+# EarlyRx: one container serving the API and the web app.
+#   docker compose up --build      then open http://localhost:8080
+# No .env and no keys are needed: without GEMINI_API_KEY the app runs in offline mode.
+# Optional settings: copy .env.example to .env.
+services:
+  earlyrx:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    image: earlyrx:local
+    ports:
+      - "${EARLYRX_PORT:-8080}:8080"
+    # Optional settings are read from .env if it exists (works on every Docker Compose version).
+    # Empty or missing values fall back to the app's defaults; with no key the app runs offline.
+    environment:
+      PORT: "8080"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      DEMO_OFFLINE: "${DEMO_OFFLINE:-}"
+      GEMINI_MODEL_FAST: "${GEMINI_MODEL_FAST:-}"
+      GEMINI_MODEL_REASON: "${GEMINI_MODEL_REASON:-}"
+      GEMINI_MODEL_TTS: "${GEMINI_MODEL_TTS:-}"
+      GEMINI_TTS_VOICE: "${GEMINI_TTS_VOICE:-}"
+      GEMINI_IMAGE_RESOLUTION: "${GEMINI_IMAGE_RESOLUTION:-}"
+      GEMINI_MAX_CONCURRENCY: "${GEMINI_MAX_CONCURRENCY:-}"
+      GEMINI_BYPASS_CACHE: "${GEMINI_BYPASS_CACHE:-}"
+      USD_INR: "${USD_INR:-}"
+      PARSE_DEADLINE_S: "${PARSE_DEADLINE_S:-}"
+      WARM_DEADLINE_S: "${WARM_DEADLINE_S:-}"
+      RADAR_COVER_DAYS: "${RADAR_COVER_DAYS:-}"
+      DAILY_GEMINI_BUDGET_INR: "${DAILY_GEMINI_BUDGET_INR:-}"
+      RATE_LIMIT_PER_MIN: "${RATE_LIMIT_PER_MIN:-}"
+      DEMO_AS_OF: "${DEMO_AS_OF:-}"
+      ALLOW_DEMO_RESET: "${ALLOW_DEMO_RESET:-1}"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped

@@ -1,0 +1,69 @@
+/* Public pages (/patient, /alerts): "The Register" look of the sign-in page. Same khaki cover, paper and ink tokens. */
+.pub {
+  min-height: 100dvh;
+  background-color: var(--paper, #f4ecd8);
+  color: var(--ink2, #2b2a26);
+  font-family: var(--font-serif, "Source Serif 4", Georgia, serif);
+  overflow-x: hidden;
+}
+.pub :focus-visible { outline: 3px solid var(--ink, #1f3a7a); outline-offset: 2px; }
+
+.pub-cover {
+  background: var(--khaki, #c9ad78);
+  color: var(--khaki-ink, #3d2f14);
+  border-bottom: 2px solid var(--khaki-d, #a98c55);
+}
+.pub-cover-in {
+  max-width: 64rem; margin: 0 auto; padding: 0.5rem 1rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+}
+.pub-brand { font-weight: 700; font-size: 1.125rem; color: var(--khaki-ink, #3d2f14); text-decoration: none; letter-spacing: 0.01em; }
+.pub-tools { display: flex; align-items: center; gap: 0.25rem; }
+.pub-lang { display: flex; gap: 2px; }
+.pub-lang button {
+  min-height: 44px; padding: 0 0.5rem; border: 1px solid transparent; border-radius: 4px;
+  background: transparent; color: var(--khaki-ink, #3d2f14); font: inherit; font-size: 0.9375rem; cursor: pointer;
+}
+.pub-lang button[aria-pressed="true"] {
+  background: var(--paper, #f4ecd8); color: var(--ink, #1f3a7a); border-color: var(--khaki-d, #a98c55); font-weight: 700;
+}
+.pub-theme {
+  display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--khaki-ink, #3d2f14); border-radius: 6px; cursor: pointer;
+}
+.pub-lang button:hover, .pub-theme:hover { background: color-mix(in srgb, var(--khaki-d, #a98c55) 45%, transparent); }
+.pub-lang button[aria-pressed="true"]:hover { background: var(--paper, #f4ecd8); }
+
+/* Page: the red margin rule of a register page. */
+.pub-page { position: relative; max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 4rem 2.25rem; }
+.pub-page::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 1.25rem; width: 2px;
+  background: var(--margin, #c8503f); opacity: 0.75;
+}
+@media (min-width: 768px) {
+  .pub-page { padding: 2.5rem 2rem 4rem 4rem; }
+  .pub-page::before { left: 2.5rem; }
+}
+.pub h1 { margin: 0; font-size: clamp(1.875rem, 5vw, 2.5rem); line-height: 1.1; font-weight: 700; color: var(--ink, #1f3a7a); }
+.pub-lede { margin: 0.375rem 0 0; font-size: 1.0625rem; line-height: 1.5; color: var(--ink2, #2b2a26); opacity: 0.85; }
+
+/* Card: a ruled register sheet with an ink top edge. */
+.pub-card {
+  margin-top: 1.25rem; padding: 1rem;
+  background: var(--paper2, #efe4c9); color: var(--ink2, #2b2a26);
+  border: 1px solid var(--rule, #a9c3dc); border-top: 3px solid var(--ink, #1f3a7a); border-radius: 0;
+}
+.pub-card h2 { color: var(--ink, #1f3a7a); }
+
+/* Sample prescription thumbnails: a paper frame; dimmed in dark so they don't glare. */
+.pub-thumb {
+  display: flex; flex-direction: column; gap: 0.375rem; padding: 0.375rem;
+  border: 1px solid var(--khaki-d, #a98c55); border-radius: 4px; background: var(--paper, #f4ecd8);
+  color: var(--ink2, #2b2a26); font: inherit; font-weight: 600; font-size: 0.9375rem; text-align: center; cursor: pointer;
+}
+.pub-thumb:hover { border-color: var(--ink, #1f3a7a); }
+.pub-thumb img { display: block; width: 100%; height: 7rem; object-fit: cover; object-position: top; border-radius: 2px; }
+:root[data-theme="dark"] .pub-thumb img, :root[data-theme="dark"] .pub-photo { filter: brightness(0.72) sepia(0.15); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pub-thumb img, :root:not([data-theme="light"]) .pub-photo { filter: brightness(0.72) sepia(0.15); }
+}

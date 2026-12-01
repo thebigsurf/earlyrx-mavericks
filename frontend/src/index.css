@@ -1,0 +1,157 @@
+@import "./styles/tokens.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Confirmation ink: the violet stamp, lifted in dark mode so it still reads on dark paper. */
+  :root { --stamp-ink: var(--stamp); }
+  :root[data-theme="dark"] { --stamp-ink: color-mix(in srgb, var(--stamp) 45%, #ffffff); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --stamp-ink: color-mix(in srgb, var(--stamp) 45%, #ffffff); }
+  }
+  html { background: var(--bg); color-scheme: light dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--accent);
+  }
+  ::selection { background: var(--selection); color: var(--text); }
+  h1, h2, h3 { font-family: var(--font-display); margin: 0; font-weight: 600; letter-spacing: 0; text-wrap: balance; }
+  :lang(hi), :lang(mr) { line-height: 1.6; }
+  a { text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+  * { scrollbar-color: var(--border-strong) transparent; scrollbar-width: thin; }
+  .tabular, td, th, time { font-variant-numeric: tabular-nums; }
+  :focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--focus-halo);
+    border-radius: inherit;
+  }
+  /* The shell moves focus to <main> on every route change so screen readers land on the new page; that is not a control, so it draws no ring. */
+  #main:focus-visible { outline: none; box-shadow: none; }
+  button { font: inherit; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, select, textarea { font: inherit; color: inherit; }
+}
+
+@layer components {
+  .card { @apply bg-surface border border-border rounded-lg p-4 md:p-5; }
+  .card-link { @apply card transition-[border-color,box-shadow] duration-200 hover:border-accent hover:shadow-2; }
+  /* status drawn as a rubber-stamp impression: ruled outline, condensed capitals */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-[4px] border-[1.5px] border-current px-1.5 pt-[3px] pb-[1px] text-[0.875rem] font-semibold leading-none;
+    font-family: var(--font-body);
+    letter-spacing: 0.01em;
+  }
+  .mono { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+  .label-xs { @apply text-[0.8125rem] font-semibold uppercase text-muted; font-family: var(--font-body); letter-spacing: 0.06em; }
+  .input { @apply w-full min-h-11 rounded-md border border-borderStrong bg-surface px-3 text-text placeholder:text-muted aria-[invalid=true]:border-alert; }
+  .skeleton { @apply bg-sunken rounded-md animate-skeleton motion-reduce:animate-none; }
+  .panel-info { @apply bg-accentSoft border border-accent rounded-md p-4; }
+  .panel-warn { @apply bg-watchBg text-watch border border-watch rounded-md p-3; }
+  .panel-error { @apply bg-alertBg text-alert border border-alert rounded-md p-4; }
+  .panel-ok { @apply bg-normalBg text-normal border border-normal rounded-md p-3; }
+}
+
+.leaflet-tile-pane { filter: var(--tile-filter); }
+.leaflet-container { font-family: var(--font-body); background: var(--sunken); }
+.fs-pin-label {
+  font: 600 12px var(--font-mono);
+  color: var(--text);
+  text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 3px var(--surface);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fs-pulse { animation: fsMapPulse 700ms ease-out 1; }
+@keyframes fsMapPulse { 0% { stroke-opacity: 1; } 50% { stroke-opacity: 0.6; } 100% { stroke-opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The inked stamp: lands with a press, then sits slightly rotated like a real impression. */
+.stamp {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 3px double currentColor; border-radius: 10px; padding: 0.35rem 0.9rem 0.2rem;
+  font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; line-height: 1;
+  transform: rotate(-6deg);
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.6'/></filter><rect width='120' height='60' filter='url(%23n)'/></svg>");
+  mask-size: 120px 60px;
+}
+.stamp-press { animation: stampPress 420ms var(--ease-out) both; }
+@keyframes stampPress {
+  0% { opacity: 0; transform: rotate(-6deg) scale(1.6); filter: blur(2px); }
+  55% { opacity: 1; transform: rotate(-6deg) scale(0.96); filter: blur(0); }
+  100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+
+/* Voice states. One mic, five inks: ink-blue waits, red records, dashed ink-blue reads, blue-black speaks,
+   green waits for "haan". The ring carries the state so the icon never has to change colour alone. */
+.voice-mic {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: var(--shadow-2);
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+.voice-mic:hover:not(:disabled) { filter: brightness(1.12); }
+.voice-mic:active:not(:disabled) { transform: scale(0.96); }
+.voice-mic:disabled { opacity: 0.55; cursor: not-allowed; }
+.voice-mic--default { width: 3.5rem; height: 3.5rem; }
+.voice-mic--hero { width: 6.5rem; height: 6.5rem; }
+.voice-mic__ring {
+  position: absolute;
+  inset: -7px;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  pointer-events: none;
+}
+.voice-mic[data-phase="listening"] { background: var(--alert); color: #fff; }
+.voice-mic[data-phase="listening"] .voice-mic__ring { border-color: var(--alert); animation: voiceRipple 1.4s var(--ease-out) infinite; }
+.voice-mic[data-phase="thinking"] .voice-mic__ring { border: 2px dashed var(--accent); animation: voiceTurn 2.4s linear infinite; }
+.voice-mic[data-phase="speaking"] { background: var(--text); color: var(--surface); }
+.voice-mic[data-phase="speaking"] .voice-mic__ring { border-color: var(--text); animation: voiceRipple 1.8s var(--ease-out) infinite; }
+.voice-mic[data-phase="confirm"] { background: var(--normal); color: #fff; }
+.voice-mic[data-phase="confirm"] .voice-mic__ring { border: 3px double var(--normal); }
+.voice-mic[data-phase="answer"] .voice-mic__ring { border: 3px double var(--watch); }
+.voice-state { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.02em; }
+[data-phase="listening"] > .voice-state { color: var(--alert); }
+[data-phase="confirm"] > .voice-state { color: var(--normal); }
+[data-phase="answer"] > .voice-state { color: var(--watch); }
+@keyframes voiceRipple { 0% { transform: scale(0.92); opacity: 0.9; } 100% { transform: scale(1.35); opacity: 0; } }
+@keyframes voiceTurn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .voice-mic__ring { animation: none !important; }
+}
+
+/* Folded evidence: a ledger row that opens. */
+.evidence-fold { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 0 1rem; }
+.evidence-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; min-height: 3rem; padding: 0.75rem 0; cursor: pointer; font-weight: 600; list-style: none; }
+.evidence-fold > summary::-webkit-details-marker { display: none; }
+.evidence-fold > summary::before { content: "+"; font-family: var(--font-display); color: var(--accent-text); width: 1rem; }
+.evidence-fold[open] > summary::before { content: "−"; }
+.evidence-fold > summary > span { font-weight: 400; font-size: 0.875rem; color: var(--muted); }
+.evidence-fold[open] { padding-bottom: 1rem; }
+
+/* Phone: the chemist's mic sits in the bottom dock, still well over the 44px floor. */
+@media (max-width: 767px) {
+  .voice-mic--hero { width: 5rem; height: 5rem; }
+}

@@ -1,0 +1,452 @@
+distributor_id,sku_id,ptr_rs,available_qty,delivers
+DIST01,SKU0001,27.42,18,"today, by 4 pm"
+DIST02,SKU0001,27.61,235,"today, by 6 pm"
+DIST03,SKU0001,26.35,772,tomorrow morning
+DIST01,SKU0002,13.57,1373,"today, by 4 pm"
+DIST02,SKU0002,13.5,0,"today, by 6 pm"
+DIST03,SKU0002,14.49,93,tomorrow morning
+DIST01,SKU0003,31.71,0,"today, by 4 pm"
+DIST03,SKU0003,33.67,875,tomorrow morning
+DIST01,SKU0004,35.48,191,"today, by 4 pm"
+DIST02,SKU0004,36.0,318,"today, by 6 pm"
+DIST03,SKU0004,35.8,159,tomorrow morning
+DIST01,SKU0005,13.57,3159,"today, by 4 pm"
+DIST02,SKU0005,13.12,292,"today, by 6 pm"
+DIST03,SKU0005,13.01,812,tomorrow morning
+DIST01,SKU0006,10.0,634,"today, by 4 pm"
+DIST02,SKU0006,9.81,371,"today, by 6 pm"
+DIST03,SKU0006,9.85,119,tomorrow morning
+DIST01,SKU0007,129.6,127,"today, by 4 pm"
+DIST03,SKU0007,133.97,325,tomorrow morning
+DIST01,SKU0008,68.4,196,"today, by 4 pm"
+DIST02,SKU0008,64.87,619,"today, by 6 pm"
+DIST03,SKU0008,72.93,90,tomorrow morning
+DIST01,SKU0009,9.6,644,"today, by 4 pm"
+DIST02,SKU0009,9.25,324,"today, by 6 pm"
+DIST03,SKU0009,9.65,855,tomorrow morning
+DIST01,SKU0010,100.8,0,"today, by 4 pm"
+DIST02,SKU0010,100.88,195,"today, by 6 pm"
+DIST03,SKU0010,100.44,225,tomorrow morning
+DIST01,SKU0011,26.0,292,"today, by 4 pm"
+DIST02,SKU0011,25.49,269,"today, by 6 pm"
+DIST01,SKU0012,27.39,1236,"today, by 4 pm"
+DIST03,SKU0012,29.31,648,tomorrow morning
+DIST01,SKU0013,9.03,320,"today, by 4 pm"
+DIST02,SKU0013,9.07,323,"today, by 6 pm"
+DIST03,SKU0013,9.23,375,tomorrow morning
+DIST01,SKU0014,8.87,61,"today, by 4 pm"
+DIST02,SKU0014,8.61,841,"today, by 6 pm"
+DIST01,SKU0015,28.0,133,"today, by 4 pm"
+DIST03,SKU0015,29.41,243,tomorrow morning
+DIST01,SKU0016,36.84,439,"today, by 4 pm"
+DIST03,SKU0016,38.28,340,tomorrow morning
+DIST01,SKU0017,15.46,633,"today, by 4 pm"
+DIST02,SKU0017,15.01,848,"today, by 6 pm"
+DIST03,SKU0017,15.64,247,tomorrow morning
+DIST01,SKU0018,28.69,263,"today, by 4 pm"
+DIST02,SKU0018,28.25,385,"today, by 6 pm"
+DIST03,SKU0018,29.99,627,tomorrow morning
+DIST01,SKU0019,97.2,595,"today, by 4 pm"
+DIST02,SKU0019,97.11,57,"today, by 6 pm"
+DIST03,SKU0019,96.67,299,tomorrow morning
+DIST01,SKU0020,72.54,214,"today, by 4 pm"
+DIST02,SKU0020,77.33,731,"today, by 6 pm"
+DIST03,SKU0020,74.24,112,tomorrow morning
+DIST01,SKU0021,16.8,0,"today, by 4 pm"
+DIST02,SKU0021,16.48,92,"today, by 6 pm"
+DIST03,SKU0021,15.94,441,tomorrow morning
+DIST01,SKU0022,19.2,77,"today, by 4 pm"
+DIST02,SKU0022,19.61,139,"today, by 6 pm"
+DIST03,SKU0022,19.29,826,tomorrow morning
+DIST01,SKU0023,85.98,377,"today, by 4 pm"
+DIST02,SKU0023,86.49,752,"today, by 6 pm"
+DIST03,SKU0023,85.46,738,tomorrow morning
+DIST01,SKU0024,62.45,120,"today, by 4 pm"
+DIST02,SKU0024,61.85,576,"today, by 6 pm"
+DIST03,SKU0024,60.16,819,tomorrow morning
+DIST01,SKU0025,30.8,285,"today, by 4 pm"
+DIST02,SKU0025,31.89,297,"today, by 6 pm"
+DIST03,SKU0025,32.45,217,tomorrow morning
+DIST01,SKU0026,19.2,74,"today, by 4 pm"
+DIST02,SKU0026,18.51,67,"today, by 6 pm"
+DIST03,SKU0026,19.51,873,tomorrow morning
+DIST01,SKU0027,46.62,603,"today, by 4 pm"
+DIST02,SKU0027,49.28,894,"today, by 6 pm"
+DIST03,SKU0027,47.76,121,tomorrow morning
+DIST01,SKU0028,33.38,434,"today, by 4 pm"
+DIST02,SKU0028,32.96,369,"today, by 6 pm"
+DIST03,SKU0028,35.72,574,tomorrow morning
+DIST01,SKU0029,46.62,1412,"today, by 4 pm"
+DIST02,SKU0029,44.51,182,"today, by 6 pm"
+DIST03,SKU0029,47.01,363,tomorrow morning
+DIST01,SKU0030,33.6,2393,"today, by 4 pm"
+DIST02,SKU0030,34.86,294,"today, by 6 pm"
+DIST03,SKU0030,34.13,676,tomorrow morning
+DIST01,SKU0031,30.4,1030,"today, by 4 pm"
+DIST02,SKU0031,28.27,689,"today, by 6 pm"
+DIST03,SKU0031,29.35,546,tomorrow morning
+DIST01,SKU0032,32.0,526,"today, by 4 pm"
+DIST02,SKU0032,33.42,393,"today, by 6 pm"
+DIST03,SKU0032,32.83,676,tomorrow morning
+DIST01,SKU0033,22.0,109,"today, by 4 pm"
+DIST02,SKU0033,21.58,366,"today, by 6 pm"
+DIST03,SKU0033,22.34,409,tomorrow morning
+DIST01,SKU0034,96.8,229,"today, by 4 pm"
+DIST02,SKU0034,95.77,591,"today, by 6 pm"
+DIST03,SKU0034,99.76,202,tomorrow morning
+DIST01,SKU0035,28.8,147,"today, by 4 pm"
+DIST02,SKU0035,28.07,534,"today, by 6 pm"
+DIST03,SKU0035,28.92,635,tomorrow morning
+DIST01,SKU0036,46.8,0,"today, by 4 pm"
+DIST02,SKU0036,47.87,582,"today, by 6 pm"
+DIST03,SKU0036,47.03,41,tomorrow morning
+DIST01,SKU0037,19.08,427,"today, by 4 pm"
+DIST02,SKU0037,17.89,209,"today, by 6 pm"
+DIST03,SKU0037,19.58,117,tomorrow morning
+DIST01,SKU0038,18.99,499,"today, by 4 pm"
+DIST02,SKU0038,18.45,41,"today, by 6 pm"
+DIST03,SKU0038,18.84,386,tomorrow morning
+DIST01,SKU0039,26.88,344,"today, by 4 pm"
+DIST02,SKU0039,27.43,503,"today, by 6 pm"
+DIST03,SKU0039,27.46,883,tomorrow morning
+DIST01,SKU0040,12.4,568,"today, by 4 pm"
+DIST02,SKU0040,12.88,89,"today, by 6 pm"
+DIST03,SKU0040,12.31,209,tomorrow morning
+DIST01,SKU0041,94.4,61,"today, by 4 pm"
+DIST02,SKU0041,94.54,212,"today, by 6 pm"
+DIST03,SKU0041,90.45,0,tomorrow morning
+DIST01,SKU0042,51.6,380,"today, by 4 pm"
+DIST02,SKU0042,52.09,371,"today, by 6 pm"
+DIST03,SKU0042,52.28,358,tomorrow morning
+DIST01,SKU0043,128.8,167,"today, by 4 pm"
+DIST01,SKU0044,123.18,260,"today, by 4 pm"
+DIST02,SKU0044,121.72,720,"today, by 6 pm"
+DIST03,SKU0044,121.16,865,tomorrow morning
+DIST01,SKU0045,103.2,271,"today, by 4 pm"
+DIST02,SKU0045,106.7,341,"today, by 6 pm"
+DIST03,SKU0045,104.42,142,tomorrow morning
+DIST01,SKU0046,179.2,169,"today, by 4 pm"
+DIST02,SKU0046,172.03,0,"today, by 6 pm"
+DIST03,SKU0046,181.44,213,tomorrow morning
+DIST01,SKU0047,59.6,403,"today, by 4 pm"
+DIST02,SKU0047,60.47,418,"today, by 6 pm"
+DIST03,SKU0047,60.27,0,tomorrow morning
+DIST01,SKU0048,57.2,348,"today, by 4 pm"
+DIST02,SKU0048,53.82,62,"today, by 6 pm"
+DIST03,SKU0048,58.24,150,tomorrow morning
+DIST01,SKU0049,53.32,302,"today, by 4 pm"
+DIST02,SKU0049,50.93,0,"today, by 6 pm"
+DIST03,SKU0049,54.1,349,tomorrow morning
+DIST01,SKU0050,45.6,137,"today, by 4 pm"
+DIST02,SKU0050,45.93,594,"today, by 6 pm"
+DIST01,SKU0051,42.24,83,"today, by 4 pm"
+DIST02,SKU0051,39.99,782,"today, by 6 pm"
+DIST03,SKU0051,42.28,619,tomorrow morning
+DIST01,SKU0052,44.8,177,"today, by 4 pm"
+DIST02,SKU0052,42.84,561,"today, by 6 pm"
+DIST03,SKU0052,45.3,867,tomorrow morning
+DIST01,SKU0053,105.89,648,"today, by 4 pm"
+DIST02,SKU0053,105.27,608,"today, by 6 pm"
+DIST03,SKU0053,106.16,309,tomorrow morning
+DIST01,SKU0054,66.0,152,"today, by 4 pm"
+DIST02,SKU0054,67.62,774,"today, by 6 pm"
+DIST01,SKU0055,63.54,219,"today, by 4 pm"
+DIST02,SKU0055,64.26,673,"today, by 6 pm"
+DIST03,SKU0055,65.89,308,tomorrow morning
+DIST01,SKU0056,178.74,177,"today, by 4 pm"
+DIST02,SKU0056,170.65,484,"today, by 6 pm"
+DIST03,SKU0056,178.74,646,tomorrow morning
+DIST01,SKU0057,68.0,303,"today, by 4 pm"
+DIST02,SKU0057,69.68,173,"today, by 6 pm"
+DIST03,SKU0057,68.76,133,tomorrow morning
+DIST01,SKU0058,136.88,997,"today, by 4 pm"
+DIST02,SKU0058,143.46,67,"today, by 6 pm"
+DIST03,SKU0058,137.0,650,tomorrow morning
+DIST01,SKU0059,95.45,180,"today, by 4 pm"
+DIST02,SKU0059,97.97,769,"today, by 6 pm"
+DIST01,SKU0060,126.28,193,"today, by 4 pm"
+DIST02,SKU0060,127.02,269,"today, by 6 pm"
+DIST01,SKU0061,186.8,591,"today, by 4 pm"
+DIST02,SKU0061,184.47,339,"today, by 6 pm"
+DIST03,SKU0061,184.95,523,tomorrow morning
+DIST01,SKU0062,319.33,247,"today, by 4 pm"
+DIST02,SKU0062,322.45,323,"today, by 6 pm"
+DIST03,SKU0062,327.65,749,tomorrow morning
+DIST01,SKU0063,586.47,448,"today, by 4 pm"
+DIST02,SKU0063,588.26,826,"today, by 6 pm"
+DIST03,SKU0063,569.29,400,tomorrow morning
+DIST01,SKU0064,105.84,62,"today, by 4 pm"
+DIST02,SKU0064,100.65,0,"today, by 6 pm"
+DIST03,SKU0064,109.81,870,tomorrow morning
+DIST01,SKU0065,82.48,3426,"today, by 4 pm"
+DIST02,SKU0065,80.16,167,"today, by 6 pm"
+DIST03,SKU0065,87.05,333,tomorrow morning
+DIST01,SKU0066,28.28,1620,"today, by 4 pm"
+DIST02,SKU0066,27.22,0,"today, by 6 pm"
+DIST03,SKU0066,28.97,409,tomorrow morning
+DIST01,SKU0067,104.4,1734,"today, by 4 pm"
+DIST02,SKU0067,104.14,502,"today, by 6 pm"
+DIST03,SKU0067,106.53,421,tomorrow morning
+DIST01,SKU0068,58.4,640,"today, by 4 pm"
+DIST02,SKU0068,58.28,75,"today, by 6 pm"
+DIST03,SKU0068,57.76,857,tomorrow morning
+DIST01,SKU0069,45.2,202,"today, by 4 pm"
+DIST02,SKU0069,46.56,649,"today, by 6 pm"
+DIST03,SKU0069,43.57,730,tomorrow morning
+DIST01,SKU0070,16.35,568,"today, by 4 pm"
+DIST02,SKU0070,16.37,559,"today, by 6 pm"
+DIST03,SKU0070,16.68,686,tomorrow morning
+DIST01,SKU0071,34.94,398,"today, by 4 pm"
+DIST02,SKU0071,34.95,708,"today, by 6 pm"
+DIST03,SKU0071,35.71,0,tomorrow morning
+DIST01,SKU0072,16.39,352,"today, by 4 pm"
+DIST02,SKU0072,15.88,64,"today, by 6 pm"
+DIST03,SKU0072,16.55,529,tomorrow morning
+DIST01,SKU0073,14.4,231,"today, by 4 pm"
+DIST02,SKU0073,13.97,0,"today, by 6 pm"
+DIST03,SKU0073,14.95,868,tomorrow morning
+DIST01,SKU0074,17.2,346,"today, by 4 pm"
+DIST02,SKU0074,17.49,139,"today, by 6 pm"
+DIST03,SKU0074,17.25,201,tomorrow morning
+DIST01,SKU0075,8.77,1213,"today, by 4 pm"
+DIST02,SKU0075,8.78,372,"today, by 6 pm"
+DIST03,SKU0075,8.54,674,tomorrow morning
+DIST01,SKU0076,38.4,1060,"today, by 4 pm"
+DIST02,SKU0076,40.57,864,"today, by 6 pm"
+DIST03,SKU0076,39.5,768,tomorrow morning
+DIST01,SKU0077,37.6,589,"today, by 4 pm"
+DIST02,SKU0077,36.76,83,"today, by 6 pm"
+DIST03,SKU0077,37.49,245,tomorrow morning
+DIST01,SKU0078,21.2,66,"today, by 4 pm"
+DIST02,SKU0078,21.19,139,"today, by 6 pm"
+DIST03,SKU0078,22.17,590,tomorrow morning
+DIST01,SKU0079,18.8,85,"today, by 4 pm"
+DIST02,SKU0079,18.86,54,"today, by 6 pm"
+DIST03,SKU0079,18.75,792,tomorrow morning
+DIST01,SKU0080,19.6,130,"today, by 4 pm"
+DIST02,SKU0080,19.23,365,"today, by 6 pm"
+DIST03,SKU0080,19.63,492,tomorrow morning
+DIST01,SKU0081,49.6,0,"today, by 4 pm"
+DIST02,SKU0081,50.0,285,"today, by 6 pm"
+DIST03,SKU0081,48.88,510,tomorrow morning
+DIST01,SKU0082,86.8,26,"today, by 4 pm"
+DIST02,SKU0082,84.48,0,"today, by 6 pm"
+DIST03,SKU0082,87.92,442,tomorrow morning
+DIST01,SKU0083,62.0,163,"today, by 4 pm"
+DIST02,SKU0083,59.87,130,"today, by 6 pm"
+DIST03,SKU0083,64.34,340,tomorrow morning
+DIST01,SKU0084,58.4,211,"today, by 4 pm"
+DIST02,SKU0084,56.11,54,"today, by 6 pm"
+DIST03,SKU0084,57.29,470,tomorrow morning
+DIST01,SKU0085,83.4,94,"today, by 4 pm"
+DIST02,SKU0085,86.17,702,"today, by 6 pm"
+DIST03,SKU0085,80.98,459,tomorrow morning
+DIST01,SKU0086,11.78,164,"today, by 4 pm"
+DIST02,SKU0086,11.33,234,"today, by 6 pm"
+DIST03,SKU0086,11.2,296,tomorrow morning
+DIST01,SKU0087,34.4,180,"today, by 4 pm"
+DIST02,SKU0087,34.54,543,"today, by 6 pm"
+DIST03,SKU0087,33.2,511,tomorrow morning
+DIST01,SKU0088,16.4,726,"today, by 4 pm"
+DIST02,SKU0088,16.27,0,"today, by 6 pm"
+DIST03,SKU0088,16.96,830,tomorrow morning
+DIST01,SKU0089,36.8,265,"today, by 4 pm"
+DIST02,SKU0089,38.64,268,"today, by 6 pm"
+DIST03,SKU0089,37.38,304,tomorrow morning
+DIST01,SKU0090,131.2,166,"today, by 4 pm"
+DIST01,SKU0091,45.2,161,"today, by 4 pm"
+DIST02,SKU0091,44.48,866,"today, by 6 pm"
+DIST03,SKU0091,45.04,692,tomorrow morning
+DIST01,SKU0092,15.1,112,"today, by 4 pm"
+DIST02,SKU0092,15.07,635,"today, by 6 pm"
+DIST03,SKU0092,15.14,551,tomorrow morning
+DIST01,SKU0093,167.49,146,"today, by 4 pm"
+DIST03,SKU0093,166.69,288,tomorrow morning
+DIST01,SKU0094,52.8,158,"today, by 4 pm"
+DIST02,SKU0094,53.12,81,"today, by 6 pm"
+DIST03,SKU0094,52.15,698,tomorrow morning
+DIST01,SKU0095,81.6,91,"today, by 4 pm"
+DIST02,SKU0095,79.35,779,"today, by 6 pm"
+DIST03,SKU0095,82.47,721,tomorrow morning
+DIST01,SKU0096,56.8,136,"today, by 4 pm"
+DIST02,SKU0096,55.27,188,"today, by 6 pm"
+DIST03,SKU0096,55.9,0,tomorrow morning
+DIST01,SKU0097,72.0,86,"today, by 4 pm"
+DIST02,SKU0097,75.91,878,"today, by 6 pm"
+DIST03,SKU0097,75.81,112,tomorrow morning
+DIST01,SKU0098,34.8,14,"today, by 4 pm"
+DIST02,SKU0098,34.48,52,"today, by 6 pm"
+DIST03,SKU0098,35.9,599,tomorrow morning
+DIST01,SKU0099,47.2,22,"today, by 4 pm"
+DIST02,SKU0099,46.78,0,"today, by 6 pm"
+DIST03,SKU0099,47.02,864,tomorrow morning
+DIST01,SKU0100,50.4,20,"today, by 4 pm"
+DIST02,SKU0100,49.14,648,"today, by 6 pm"
+DIST03,SKU0100,50.67,700,tomorrow morning
+DIST01,SKU0101,33.6,51,"today, by 4 pm"
+DIST02,SKU0101,34.1,747,"today, by 6 pm"
+DIST03,SKU0101,33.57,606,tomorrow morning
+DIST01,SKU0102,26.58,16,"today, by 4 pm"
+DIST02,SKU0102,26.38,602,"today, by 6 pm"
+DIST03,SKU0102,26.21,558,tomorrow morning
+DIST01,SKU0103,39.39,37,"today, by 4 pm"
+DIST02,SKU0103,36.8,120,"today, by 6 pm"
+DIST03,SKU0103,40.8,0,tomorrow morning
+DIST01,SKU0104,59.85,11,"today, by 4 pm"
+DIST02,SKU0104,58.95,513,"today, by 6 pm"
+DIST03,SKU0104,58.05,226,tomorrow morning
+DIST01,SKU0105,110.4,39,"today, by 4 pm"
+DIST02,SKU0105,109.77,172,"today, by 6 pm"
+DIST03,SKU0105,111.24,792,tomorrow morning
+DIST01,SKU0106,234.0,132,"today, by 4 pm"
+DIST02,SKU0106,232.54,212,"today, by 6 pm"
+DIST01,SKU0107,98.38,3047,"today, by 4 pm"
+DIST02,SKU0107,96.15,762,"today, by 6 pm"
+DIST03,SKU0107,96.31,0,tomorrow morning
+DIST01,SKU0108,54.34,1354,"today, by 4 pm"
+DIST02,SKU0108,54.62,63,"today, by 6 pm"
+DIST03,SKU0108,53.61,596,tomorrow morning
+DIST01,SKU0109,96.8,1338,"today, by 4 pm"
+DIST02,SKU0109,98.75,111,"today, by 6 pm"
+DIST03,SKU0109,103.58,309,tomorrow morning
+DIST01,SKU0110,224.8,1886,"today, by 4 pm"
+DIST02,SKU0110,240.08,230,"today, by 6 pm"
+DIST01,SKU0111,44.4,1382,"today, by 4 pm"
+DIST02,SKU0111,47.51,504,"today, by 6 pm"
+DIST03,SKU0111,44.65,0,tomorrow morning
+DIST01,SKU0112,24.73,516,"today, by 4 pm"
+DIST02,SKU0112,25.49,523,"today, by 6 pm"
+DIST03,SKU0112,23.79,512,tomorrow morning
+DIST01,SKU0113,93.94,103,"today, by 4 pm"
+DIST02,SKU0113,91.65,317,"today, by 6 pm"
+DIST03,SKU0113,95.59,746,tomorrow morning
+DIST01,SKU0114,104.36,4166,"today, by 4 pm"
+DIST02,SKU0114,104.15,534,"today, by 6 pm"
+DIST03,SKU0114,99.12,472,tomorrow morning
+DIST01,SKU0115,185.08,728,"today, by 4 pm"
+DIST03,SKU0115,194.52,577,tomorrow morning
+DIST01,SKU0116,38.79,665,"today, by 4 pm"
+DIST02,SKU0116,38.59,329,"today, by 6 pm"
+DIST03,SKU0116,40.84,430,tomorrow morning
+DIST01,SKU0117,84.76,918,"today, by 4 pm"
+DIST02,SKU0117,80.47,0,"today, by 6 pm"
+DIST03,SKU0117,85.02,364,tomorrow morning
+DIST01,SKU0118,31.2,1704,"today, by 4 pm"
+DIST02,SKU0118,30.08,283,"today, by 6 pm"
+DIST03,SKU0118,32.89,376,tomorrow morning
+DIST01,SKU0119,4.26,475,"today, by 4 pm"
+DIST02,SKU0119,4.2,0,"today, by 6 pm"
+DIST03,SKU0119,4.32,794,tomorrow morning
+DIST01,SKU0120,50.4,440,"today, by 4 pm"
+DIST02,SKU0120,51.53,614,"today, by 6 pm"
+DIST03,SKU0120,50.96,549,tomorrow morning
+DIST01,SKU0121,233.6,847,"today, by 4 pm"
+DIST02,SKU0121,229.95,879,"today, by 6 pm"
+DIST03,SKU0121,247.73,766,tomorrow morning
+DIST01,SKU0122,36.8,846,"today, by 4 pm"
+DIST01,SKU0123,73.6,350,"today, by 4 pm"
+DIST02,SKU0123,74.58,0,"today, by 6 pm"
+DIST01,SKU0124,38.17,3175,"today, by 4 pm"
+DIST02,SKU0124,40.02,485,"today, by 6 pm"
+DIST03,SKU0124,40.74,504,tomorrow morning
+DIST01,SKU0125,54.4,1117,"today, by 4 pm"
+DIST02,SKU0125,54.4,0,"today, by 6 pm"
+DIST03,SKU0125,54.97,750,tomorrow morning
+DIST01,SKU0126,49.6,964,"today, by 4 pm"
+DIST02,SKU0126,46.59,559,"today, by 6 pm"
+DIST03,SKU0126,52.05,0,tomorrow morning
+DIST01,SKU0127,64.0,260,"today, by 4 pm"
+DIST02,SKU0127,62.15,545,"today, by 6 pm"
+DIST03,SKU0127,66.13,261,tomorrow morning
+DIST01,SKU0128,28.0,1975,"today, by 4 pm"
+DIST02,SKU0128,26.48,493,"today, by 6 pm"
+DIST01,SKU0129,52.4,1286,"today, by 4 pm"
+DIST02,SKU0129,53.26,552,"today, by 6 pm"
+DIST03,SKU0129,53.21,284,tomorrow morning
+DIST01,SKU0130,31.6,393,"today, by 4 pm"
+DIST01,SKU0131,44.4,4933,"today, by 4 pm"
+DIST02,SKU0131,45.4,338,"today, by 6 pm"
+DIST03,SKU0131,46.02,787,tomorrow morning
+DIST01,SKU0132,84.4,411,"today, by 4 pm"
+DIST02,SKU0132,81.34,355,"today, by 6 pm"
+DIST03,SKU0132,82.45,437,tomorrow morning
+DIST01,SKU0133,28.8,696,"today, by 4 pm"
+DIST02,SKU0133,29.14,0,"today, by 6 pm"
+DIST03,SKU0133,28.9,338,tomorrow morning
+DIST01,SKU0134,52.0,669,"today, by 4 pm"
+DIST02,SKU0134,51.39,609,"today, by 6 pm"
+DIST01,SKU0135,25.6,3096,"today, by 4 pm"
+DIST02,SKU0135,25.32,826,"today, by 6 pm"
+DIST03,SKU0135,24.99,0,tomorrow morning
+DIST01,SKU0136,50.4,418,"today, by 4 pm"
+DIST02,SKU0136,50.12,464,"today, by 6 pm"
+DIST03,SKU0136,48.53,419,tomorrow morning
+DIST01,SKU0137,124.0,283,"today, by 4 pm"
+DIST02,SKU0137,127.47,710,"today, by 6 pm"
+DIST03,SKU0137,128.56,418,tomorrow morning
+DIST01,SKU0138,124.0,477,"today, by 4 pm"
+DIST02,SKU0138,124.08,634,"today, by 6 pm"
+DIST03,SKU0138,127.91,713,tomorrow morning
+DIST01,SKU0139,131.2,853,"today, by 4 pm"
+DIST02,SKU0139,132.15,83,"today, by 6 pm"
+DIST03,SKU0139,130.97,432,tomorrow morning
+DIST01,SKU0140,66.4,1296,"today, by 4 pm"
+DIST02,SKU0140,68.69,314,"today, by 6 pm"
+DIST03,SKU0140,67.0,244,tomorrow morning
+DIST01,SKU0141,32.6,682,"today, by 4 pm"
+DIST02,SKU0141,34.08,200,"today, by 6 pm"
+DIST03,SKU0141,31.66,851,tomorrow morning
+DIST01,SKU0142,134.0,911,"today, by 4 pm"
+DIST02,SKU0142,134.16,484,"today, by 6 pm"
+DIST03,SKU0142,139.96,130,tomorrow morning
+DIST01,SKU0143,40.96,522,"today, by 4 pm"
+DIST02,SKU0143,41.22,364,"today, by 6 pm"
+DIST03,SKU0143,41.96,555,tomorrow morning
+DIST01,SKU0144,40.0,2298,"today, by 4 pm"
+DIST02,SKU0144,39.6,0,"today, by 6 pm"
+DIST03,SKU0144,39.95,136,tomorrow morning
+DIST01,SKU0145,30.4,892,"today, by 4 pm"
+DIST02,SKU0145,30.32,0,"today, by 6 pm"
+DIST01,SKU0146,94.64,2748,"today, by 4 pm"
+DIST02,SKU0146,90.86,485,"today, by 6 pm"
+DIST03,SKU0146,96.55,459,tomorrow morning
+DIST01,SKU0147,80.4,862,"today, by 4 pm"
+DIST02,SKU0147,83.03,443,"today, by 6 pm"
+DIST03,SKU0147,77.75,555,tomorrow morning
+DIST01,SKU0148,38.64,896,"today, by 4 pm"
+DIST02,SKU0148,39.49,0,"today, by 6 pm"
+DIST03,SKU0148,39.31,237,tomorrow morning
+DIST01,SKU0149,44.28,672,"today, by 4 pm"
+DIST02,SKU0149,42.9,506,"today, by 6 pm"
+DIST03,SKU0149,45.79,62,tomorrow morning
+DIST01,SKU0150,69.6,364,"today, by 4 pm"
+DIST02,SKU0150,67.39,536,"today, by 6 pm"
+DIST03,SKU0150,69.12,256,tomorrow morning
+DIST01,SKU0151,86.4,840,"today, by 4 pm"
+DIST02,SKU0151,84.32,0,"today, by 6 pm"
+DIST03,SKU0151,87.39,731,tomorrow morning
+DIST01,SKU0152,52.0,116,"today, by 4 pm"
+DIST02,SKU0152,54.53,323,"today, by 6 pm"
+DIST03,SKU0152,52.37,60,tomorrow morning
+DIST01,SKU0153,58.0,1152,"today, by 4 pm"
+DIST02,SKU0153,55.71,0,"today, by 6 pm"
+DIST03,SKU0153,59.6,545,tomorrow morning
+DIST01,SKU0154,28.0,372,"today, by 4 pm"
+DIST01,SKU0155,31.6,719,"today, by 4 pm"
+DIST02,SKU0155,30.7,751,"today, by 6 pm"
+DIST03,SKU0155,31.74,896,tomorrow morning
+DIST01,SKU0156,65.6,806,"today, by 4 pm"
+DIST02,SKU0156,67.64,591,"today, by 6 pm"
+DIST03,SKU0156,63.34,257,tomorrow morning
+DIST01,SKU0157,103.6,295,"today, by 4 pm"
+DIST02,SKU0157,106.26,144,"today, by 6 pm"
+DIST03,SKU0157,104.9,490,tomorrow morning
+DIST01,SKU0158,13.6,513,"today, by 4 pm"
+DIST02,SKU0158,13.29,893,"today, by 6 pm"
+DIST03,SKU0158,12.73,870,tomorrow morning
+DIST01,SKU0159,74.0,550,"today, by 4 pm"
+DIST02,SKU0159,72.94,898,"today, by 6 pm"
+DIST03,SKU0159,74.95,898,tomorrow morning
+DIST01,SKU0160,53.2,834,"today, by 4 pm"
+DIST02,SKU0160,51.32,177,"today, by 6 pm"
+DIST03,SKU0160,54.44,150,tomorrow morning
