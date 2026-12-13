@@ -12,13 +12,6 @@ Level = Literal["normal", "watch", "alert"]
 AlertStatus = Literal["open", "confirmed", "dismissed"]
 ActionName = Literal["distributor_note", "officer_note", "asha_visit_list"]
 
-MAX_LINE_QTY = 10000   # one order line; a larger count is treated as misheard, never stored
-MAX_ORDER_LINES = 60   # one approved order
-MAX_RAW_TEXT = 200     # the chemist's own words for one line
-# One ASHA round: more than this is a slip of the tongue or a misread, so the count is capped and shown as unsure.
-MAX_ASHA_HOUSEHOLDS = 500
-MAX_ASHA_CASES = 1000
-
 
 # --------------------------------------------------------------------------- orders
 
@@ -32,6 +25,8 @@ class Alternative(BaseModel):
 class OrderLine(BaseModel):
     """One line of an order. `reason` says in plain words why a line is not certain."""
 
+    # Only a fresh catalogue check can declare that a spelling lesson resolves every remaining doubt.
+    _name_only: bool = PrivateAttr(default=False)
     raw_text: str
     sku_id: str | None = None
     brand: str | None = None
@@ -39,7 +34,7 @@ class OrderLine(BaseModel):
     form: str | None = None
     molecule: str | None = None
     group: str | None = None
-    qty: int = Field(default=1, ge=1, le=MAX_LINE_QTY)
+    qty: int = Field(default=1, ge=1, le=10000)
     unit: str | None = None
     confidence: float = Field(default=0.0, ge=0, le=1)
     status: LineStatus = "unknown"
@@ -49,8 +44,8 @@ class OrderLine(BaseModel):
     chemist_answer: str | None = Field(default=None, max_length=120)
     # True when an earlier clerk correction for this shop's word chose the item (the reason says when).
     learned: bool = False
-    # A part count the chemist said ("dedh dabba" is 1.5 boxes). Only whole packs are sent, so the line is asked back.
-    qty_said: float | None = None
+    # How this line was decided, in plain words: the catalogue match, the runner-up and the confidence sum.
+    how: list[str] = Field(default_factory=list)
 
 
 class ParsedOrder(BaseModel):
@@ -65,28 +60,18 @@ class ParsedOrder(BaseModel):
     model: str = ""
     latency_ms: int = 0
     cached: bool = False
-    # What EarlyRx says back to the chemist before sending, numbers in spoken words ("Dolo 650, das patte. ...").
-    readback: str = ""
+    # How the whole order was decided: which reader ran, what it cost, which guards and fallbacks applied.
+    decided: list[str] = Field(default_factory=list)
 
 
 class OrderCreate(BaseModel):
-    chemist_id: str = Field(max_length=20)
-    message_id: str | None = Field(default=None, max_length=64)
-    lines: list[OrderLine] = Field(max_length=MAX_ORDER_LINES)
+    chemist_id: str
+    message_id: str | None = None
+    lines: list[OrderLine]
     approved_by: str = Field(min_length=1, max_length=80)
     original_lines: list[OrderLine] | None = Field(
-        default=None, max_length=MAX_ORDER_LINES,
-        description="The lines as Gemini returned them. If omitted, the stored parse is used."
+        default=None, description="The lines as Gemini returned them. If omitted, the stored parse is used."
     )
-
-    @field_validator("lines", "original_lines")
-    @classmethod
-    def _short_lines(cls, lines: list[OrderLine] | None) -> list[OrderLine] | None:
-        """Every reader keeps a line's words to MAX_RAW_TEXT, so a longer one did not come from a reading."""
-        for i, line in enumerate(lines or [], start=1):
-            if len(line.raw_text) > MAX_RAW_TEXT:
-                raise ValueError(f"line {i} is longer than {MAX_RAW_TEXT} characters")
-        return lines
 
 
 class OrderRecord(BaseModel):
@@ -126,10 +111,12 @@ class ModelOrderLine(BaseModel):
         default=False,
         description="True only if this item is crossed out, struck through or scribbled over on the page. Such an item "
                     "is cancelled and must NOT be returned as an order line; list it in struck_out instead.")
-    # Set by the offline reader only (never part of the model schema): a part count heard, such as 1.5 for "dedh".
-    _qty_said: float | None = PrivateAttr(default=None)
-    # Set by the offline reader only: a count heard with a unit that is too large to be an order quantity.
-    _qty_refused: int | None = PrivateAttr(default=None)
+
+    @field_validator("qty")
+    @classmethod
+    def valid_count(cls, qty: int | None) -> int | None:
+        # A missing count is held for clarification. Never treat zero as a confirmed single pack.
+        return qty if qty is not None and 1 <= qty <= 10000 else None
 
 
 class ModelOrderOut(BaseModel):
@@ -302,6 +289,15 @@ class PinDetail(BaseModel):
     level: Level
     today: float
     ewma: EwmaCheck | None = None
+    # What `ratio` is made of, so a screen can say exactly what it compares. `ratio` is the last `window_days` days
+    # against the usual for those same days (ratio_raw = recent_units / recent_baseline), divided by chronic_factor.
+    # `today` against `baseline_today` is the last point on the daily chart: one day, so a different number.
+    window_days: int = 3
+    recent_units: float = 0.0
+    recent_baseline: float = 0.0
+    ratio_raw: float = 0.0
+    chronic_factor: float = 1.0
+    baseline_today: float = 0.0
 
 
 class ReportSummary(BaseModel):
@@ -344,6 +340,7 @@ class RadarSku(BaseModel):
     brand: str
     suggested_qty: int
     reason: str
+    days_of_cover: float | None = None
 
 
 class RadarItem(BaseModel):
@@ -432,6 +429,7 @@ class ActionApproveRequest(BaseModel):
     action: ActionName
     approved_by: str = Field(min_length=1, max_length=80)
     edited_text: str | None = Field(default=None, max_length=4000)
+    visit_list: list[VisitItem] | None = Field(default=None, max_length=40)
 
 
 class ActionApproved(BaseModel):
@@ -492,8 +490,10 @@ class Health(BaseModel):
     storage: str
     signal_backend: str
     offline: bool
+    speech: str = "browser"  # who speaks new talk-back lines: "openrouter", "sarvam", "gemini", or "browser" (the device's own voice)
     version: str = ""
     data_loaded: bool = True
+    demo_day: str = ""  # the day the demo data treats as today; screens say so, since it isn't the real date
 
 
 class Telemetry(BaseModel):
@@ -587,6 +587,11 @@ class SplitPlan(BaseModel):
 class SplitItem(BaseModel):
     sku_id: str = Field(min_length=1, max_length=20)
     qty: int = Field(ge=1, le=9999)
+    # The chemist's slip held this line (a doubt about the count or the pack). Absent means it was read as certain.
+    # Kept None by default so a send without a hold has the same receipt digest as before these fields existed.
+    status: LineStatus | None = None
+    reason: str | None = Field(default=None, max_length=300)
+    raw_text: str | None = Field(default=None, max_length=200)
 
 
 class SplitRequest(BaseModel):
@@ -602,6 +607,7 @@ class UnmatchedSaid(BaseModel):
 
 
 class SplitSend(SplitRequest):
+    send_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{6,64}$")
     text: str = Field(default="", max_length=2000)  # what the chemist said, shown to the clerk beside the lines
     unmatched: list[UnmatchedSaid] = Field(default_factory=list, max_length=40)
 
@@ -796,10 +802,11 @@ class RefillReport(BaseModel):
 class RefillVoice(BaseModel):
     chemist_id: str = Field(min_length=1, max_length=20)
     text: str = Field(min_length=1, max_length=300)
+    check: bool = Field(default=False, description="Read a new patient back without saving; 'check' comes back.")
 
 
 class RefillVoiceResult(BaseModel):
-    action: Literal["add", "bought", "remind", "stop", "unclear"]
+    action: Literal["add", "already", "bought", "remind", "stop", "unclear", "check"]
     patient: RefillPatient | None = None
     reply: str
     report: RefillReport
@@ -808,7 +815,7 @@ class RefillVoiceResult(BaseModel):
 class RefillAct(BaseModel):
     chemist_id: str = Field(min_length=1, max_length=20)
     patient_id: str = Field(min_length=1, max_length=40)
-    action: Literal["bought", "remind", "stop"]
+    action: Literal["bought", "remind", "stop", "resume"]
 
 
 class RefillStockSend(BaseModel):
@@ -866,10 +873,11 @@ class LedgerReport(BaseModel):
 class LedgerVoice(BaseModel):
     chemist_id: str = Field(min_length=1, max_length=20)
     text: str = Field(min_length=1, max_length=300)
+    check: bool = Field(default=False, description="Read a credit or payment back without saving; 'check' comes back.")
 
 
 class LedgerVoiceResult(BaseModel):
-    action: Literal["credit", "paid", "balance", "remind", "unclear"]
+    action: Literal["credit", "paid", "balance", "remind", "unclear", "check"]
     customer: LedgerCustomer | None = None
     reply: str
     report: LedgerReport

@@ -82,9 +82,14 @@ def plan_split(lines: list[tuple[str, int]], accounts: dict[str, Account], catal
     # assignment: list of (distributor_id, sku_id, qty, why)
     picks: list[tuple[str, str, int, str]] = []
     unfilled: list[SplitLine] = []
+    # Allocate stock once per SKU. Repeated lines must share each supplier's remaining quantity.
+    requested: dict[str, int] = {}
     for sku_id, qty in lines:
+        if qty > 0:
+            requested[sku_id] = requested.get(sku_id, 0) + qty
+    for sku_id, qty in requested.items():
         sku = catalogue.get(sku_id)
-        if sku is None or qty <= 0:
+        if sku is None:
             continue
         options = sorted((a.offers[sku_id].price, a.distributor_id != HOME, a.distributor_id)
                           for a in accounts.values() if sku_id in a.offers and a.offers[sku_id].available > 0)

@@ -3,7 +3,7 @@ model call, so these are cheap and not rate-limited like the Gemini paths."""
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
@@ -33,10 +33,20 @@ HearKind = Literal["silence", "emergency", "clinical", "not_in_plan", "confused"
 router = APIRouter(prefix="/api/counter", tags=["counter"])
 MAX_LINES = 12
 MAX_CHARS = 600
+# What a client may post back. The page never holds more than a prescription's worth of lines, and one line with its
+# questions is well under 2 KB; anything far beyond that is not a prescription and is refused before any matching.
+MAX_LINES_IN = 50
+MAX_LINE_BYTES = 8000
 
 
 def _catalogue(request: Request) -> Catalogue:
     return request.app.state.ctx.catalogue
+
+
+def check_size(lines: list[RxLine]) -> None:
+    """Refuse an oversized line: these routes need no sign-in, so nothing unbounded reaches the matcher."""
+    if any(len(line.model_dump_json()) > MAX_LINE_BYTES for line in lines):
+        raise BadRequest("That medicine line is too long.", code="too_long")
 
 
 class ParseRequest(BaseModel):
@@ -49,14 +59,14 @@ class ParseResponse(BaseModel):
 
 class AnswerRequest(BaseModel):
     line: RxLine
-    field: str
+    field: str = Field(max_length=40)
     value: str = Field(max_length=200)
 
 
 class CardsRequest(BaseModel):
-    lines: list[RxLine]
+    lines: list[RxLine] = Field(max_length=MAX_LINES_IN)
     lang: PatientLang = "hi"
-    chemist_lang: str = "hi"
+    chemist_lang: str = Field(default="hi", max_length=10)
 
 
 class CardsResponse(BaseModel):
@@ -75,11 +85,11 @@ class Tapped(BaseModel):
 
 
 class HearRequest(BaseModel):
-    lines: list[RxLine]
+    lines: list[RxLine] = Field(max_length=MAX_LINES_IN)
     index: int
     lang: PatientLang = "hi"
     said: str = Field(default="", max_length=MAX_CHARS)
-    alternatives: list[str] = Field(default_factory=list, max_length=5)
+    alternatives: list[Annotated[str, Field(max_length=MAX_CHARS)]] = Field(default_factory=list, max_length=5)
     confirmed_days: int | None = None
     tapped: Tapped | None = None
 
@@ -104,6 +114,7 @@ def parse(body: ParseRequest, request: Request) -> ParseResponse:
 
 @router.post("/answer", response_model=RxLine)
 def answer(body: AnswerRequest, request: Request) -> RxLine:
+    check_size([body.line])
     return answer_question(body.line, body.field, body.value, _catalogue(request))
 
 
@@ -111,6 +122,7 @@ def answer(body: AnswerRequest, request: Request) -> RxLine:
 def cards(body: CardsRequest) -> CardsResponse:
     if not body.lines:
         raise BadRequest("Add at least one medicine first.", code="empty")
+    check_size(body.lines)
     lines = [check_line(line) for line in body.lines[:MAX_LINES]]
     if any(line.questions for line in lines):
         raise BadRequest("Some lines still have a question. Answer them before explaining.", code="unanswered")
@@ -125,6 +137,7 @@ def hear(body: HearRequest, request: Request) -> HearResponse:
     cat = _catalogue(request)
     if not 0 <= body.index < len(body.lines):
         raise BadRequest("That medicine is not on this prescription.", code="bad_index")
+    check_size(body.lines)
     line = body.lines[body.index]
     words = PHRASES
     if body.tapped is not None:

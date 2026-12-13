@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampQty, dueLabel, promptedFor, toSendLines } from "./reorder";
+import { clampQty, dueLabel, promptedFor, toSendLines, typedQty } from "./reorder";
 import type { ReorderLine } from "../types";
 
 const line = (over: Partial<ReorderLine>): ReorderLine => ({
@@ -71,5 +71,17 @@ describe("dueLabel", () => {
   });
   it("labels a radar top-up as rising nearby", () => {
     expect(dueLabel({ days_left: 0, base_qty: 0 }).en).toBe("Rising nearby");
+  });
+});
+
+describe("typedQty", () => {
+  it("reads a typed count whole, never from its digits alone", () => {
+    expect(typedQty("12")).toBe(12);
+    expect(typedQty(" 7 ")).toBe(7);
+    expect(typedQty("1.5")).toBe(2);
+    expect(typedQty("-5")).toBe(0); // was 5
+    expect(typedQty("1e3")).toBe(0); // was 13
+    expect(typedQty("")).toBe(0);
+    expect(typedQty("abc")).toBe(0);
   });
 });

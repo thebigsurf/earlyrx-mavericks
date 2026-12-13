@@ -197,11 +197,14 @@ def shelf_report(chemist: dict[str, Any], catalogue: Catalogue, *, today: date, 
         p = pace(lots, today)
         ahead = 0.0  # units in front of this lot on the shelf, which sell first
         for batch, qty, delivered in _by_batch(on_shelf(lots, consumed(lots, p, today)), by_sku.get(sku_id, [])):
-            in_front, ahead = ahead, ahead + qty
             left = int(qty) - claimed.get((sku_id, batch.batch_no), 0)  # what was sent back is off the shelf
             if left < 1:
                 continue
             days_left = (batch.expires_on - today).days
+            # Returned or expired packs no longer compete for sales ahead of the next batch.
+            in_front = ahead
+            if days_left > 0:
+                ahead += left
             if days_left > HORIZON_DAYS or days_left < -SHOW_EXPIRED_DAYS:
                 continue
             sells = _sells(p.now, days_left, in_front, left)

@@ -99,7 +99,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="fixed inset-x-4 bottom-24 z-50 flex flex-col gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4">
+      <div className="fixed inset-x-4 top-[4.25rem] z-50 flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:top-4">
         {items.map((t) => (
           <ToastView key={t.id} toast={t} onClose={() => close(t.id)} />
         ))}

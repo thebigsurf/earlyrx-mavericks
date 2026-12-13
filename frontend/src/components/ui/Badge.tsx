@@ -65,7 +65,7 @@ export function LineStatusBadge({ status, confirmed = false }: { status: LineSta
   const m = LINE[status];
   if (confirmed) {
     return (
-      <Badge className="text-stamp" icon={UserCheck}>
+      <Badge className="text-confHigh" icon={UserCheck}>
         Matched, clerk confirmed
       </Badge>
     );
@@ -85,7 +85,7 @@ export function LineStatusBadge({ status, confirmed = false }: { status: LineSta
 export function MessageStatusPill({ status, hasFlags }: { status: MessageStatus; hasFlags?: boolean }) {
   if (status === "approved") {
     return (
-      <Badge className="text-stamp" icon={BadgeCheck}>
+      <Badge className="text-normal" icon={BadgeCheck}>
         Approved
       </Badge>
     );
@@ -106,7 +106,7 @@ export function MessageStatusPill({ status, hasFlags }: { status: MessageStatus;
 
 const ALERT_STATUS: Record<AlertStatus, string> = {
   open: "text-text",
-  confirmed: "text-stamp",
+  confirmed: "text-normal",
   dismissed: "text-muted",
 };
 

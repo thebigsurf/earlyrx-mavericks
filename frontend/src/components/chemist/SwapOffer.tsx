@@ -1,6 +1,6 @@
 import { ArrowRight, Repeat2 } from "lucide-react";
 import { fractionOf, janAushadhiRows, paise } from "../../lib/swap";
-import type { SaltLine, SwapPlan } from "../../types";
+import type { SaltLine, SwapLine, SwapPlan } from "../../types";
 import { Button } from "../ui/Button";
 
 /**
@@ -43,10 +43,12 @@ export function SwapOffer({ plan, disabled, onSwap }: { plan: SwapPlan; disabled
                 <span className="text-muted line-through decoration-1">{s.brand}</span>
                 <ArrowRight size={16} aria-label="becomes" className="shrink-0 text-muted" />
                 <span>
-                  {s.to_brand} <span className="mono font-normal">{s.to_qty || s.qty}</span>
+                  {s.to_brand} <span className="mono font-normal">{s.to_qty || s.qty}</span>{" "}
+                  <span className="text-sm font-normal text-muted">{s.unit}</span>
                 </span>
               </p>
               <p className="m-0 text-sm text-muted">{s.why}</p>
+              <p className="m-0 text-sm">{priceChange(s)}</p>
             </div>
             <Button variant="secondary" disabled={disabled} onClick={() => onSwap([s.ref])} aria-label={`Swap ${s.brand} for ${s.to_brand}`}>
               Swap <span lang="hi">· बदलें</span>
@@ -73,8 +75,20 @@ export function SwapOffer({ plan, disabled, onSwap }: { plan: SwapPlan; disabled
         </div>
       </div>
       {generics && <div className="border-t border-border">{generics}</div>}
+      {plan.note && <p className="m-0 border-t border-border px-4 py-2 text-xs text-muted">{plan.note}</p>}
     </section>
   );
+}
+
+/** What the swap does to the bill, at the distributor's (simulated) price per pack. */
+function priceChange(s: SwapLine): string {
+  const packs = s.to_qty || s.qty;
+  const after = s.to_price_rs * packs;
+  if (s.from_price_rs == null) return `${paise(after)} for ${packs} at ${paise(s.to_price_rs)} a pack.`;
+  const before = s.from_price_rs * s.qty;
+  const diff = Math.round((after - before) * 100) / 100;
+  if (Math.abs(diff) < 0.01) return `Same cost: ${paise(after)}.`;
+  return `${paise(before)} becomes ${paise(after)} (${diff > 0 ? "+" : "−"}${paise(Math.abs(diff))}).`;
 }
 
 function JanAushadhiPrices({ rows }: { rows: SaltLine[] }) {
@@ -113,7 +127,7 @@ function JanAushadhiPrices({ rows }: { rows: SaltLine[] }) {
         })}
       </ul>
       <p className="m-0 border-t border-border pt-2 text-xs text-muted">
-        Sold only at Jan Aushadhi Kendras. Prices from the PMBJP product list and the A-Z Indian Medicine Dataset; check the current MRP before you
+        Sold only at Jan Aushadhi Kendras. Prices from a copy of the PMBJP product list dated April 2025 and the A-Z Indian Medicine Dataset; check the current MRP before you
         quote it.
       </p>
     </details>

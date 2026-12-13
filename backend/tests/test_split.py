@@ -85,9 +85,11 @@ def test_sending_a_split_reaches_the_inbox_and_the_signal_sees_all_of_it(client:
     out = sent.json()
     assert [e["distributor"] for e in out["elsewhere"]] == ["Mehta"]
     msg = next(m for m in client.get("/api/inbox").json() if m["id"] == out["message_id"])
-    assert msg["status"] == "parsed" and msg["text"] == body["text"] and msg["source"] == "split"
+    assert msg["status"] == "parsed" and msg["source"] == "split"
     assert [(ln["sku_id"], ln["qty"]) for ln in msg["parsed"]["lines"]] == [("SKU0001", 10)]
-    assert "Mehta" in msg["parsed"]["notes"]
+    # Sai Krupa sees its own part only: not the spoken order, not what went to Mehta or at what price.
+    assert msg["text"].endswith(" 10") and "ORS" not in msg["text"] and "ORS" not in msg["parsed"]["transcript"]
+    assert "Mehta" not in msg["parsed"]["notes"] and "another distributor" in msg["parsed"]["notes"]
     # The 70 units that went to Mehta count at once; Sai Krupa's 10 count once its clerk approves them.
     assert sum(c.units for c in signal._live_counts()) == before + 70
     assert any(a["kind"] == "split_sent" for a in client.get("/api/audit").json())
@@ -158,3 +160,112 @@ def test_lines_nothing_matched_still_reach_the_clerk(client: TestClient) -> None
     msg = next(m for m in client.get("/api/inbox").json() if m["id"] == out["message_id"])
     lines = msg["parsed"]["lines"]
     assert ("Zifi", 4, None, "unknown") in [(ln["raw_text"], ln["qty"], ln["sku_id"], ln["status"]) for ln in lines]
+
+
+# ------------------------------------------------------------------ a line the chemist's slip held stays held
+
+PETI = "A carton (peti, case) was said: check how many boxes that is."
+HELD_ORDER = "Dolo 650 das patta, Pan 40 ek peti, ORS pachaas"
+
+
+def _slip_items(client: TestClient, said: str, *, with_hold: bool = True) -> list[dict]:  # type: ignore[type-arg]
+    """The split payload the phone builds from the chemist's slip: a held line carries its status, reason and words."""
+    slip = client.post("/api/voice/preview", json={"chemist_id": "CH020", "text": said}).json()["lines"]
+    return [{"sku_id": ln["sku_id"], "qty": ln["qty"],
+             **({"status": ln["status"], "reason": ln["reason"], "raw_text": ln["raw_text"]}
+                if with_hold and ln["status"] != "matched" else {})} for ln in slip if ln["sku_id"]]
+
+
+def _inbox_lines(client: TestClient, message_id: str) -> dict[str, dict]:  # type: ignore[type-arg]
+    msg = next(m for m in client.get("/api/inbox").json() if m["id"] == message_id)
+    return {ln["brand"]: ln for ln in msg["parsed"]["lines"]}
+
+
+@needs_real_data
+def test_a_line_held_on_the_slip_is_held_in_the_split_part(client: TestClient) -> None:
+    """Live bug: "Pan 40 ek peti" was held on the chemist's slip and arrived at Sai Krupa as MATCHED 100%."""
+    items = _slip_items(client, HELD_ORDER)
+    assert [i.get("status") for i in items] == [None, "uncertain", None]
+    out = client.post("/api/chemist/split/send", json={"chemist_id": "CH020", "text": HELD_ORDER, "lines": items}).json()
+    lines = _inbox_lines(client, out["message_id"])
+    pan, dolo = lines["Pan 40"], lines["Dolo 650"]
+    assert (pan["status"], pan["reason"], pan["raw_text"], pan["qty"]) == ("uncertain", PETI, "pan 40", 1)
+    assert pan["confidence"] < 0.8
+    assert (dolo["status"], dolo["reason"], dolo["confidence"]) == ("matched", None, 1.0)
+    # The clerk's screen blocks approval on any line that is not matched; once they accept it, the audit says so.
+    order = client.post("/api/orders", json={"chemist_id": "CH020", "message_id": out["message_id"],
+                                             "lines": [dolo, pan], "approved_by": "Aman"})
+    assert order.status_code == 200, order.text
+    approved = next(a for a in client.get("/api/audit").json() if a["kind"] == "order_approved")
+    assert approved["detail"]["uncertain_lines_accepted"] == 1
+
+
+@needs_real_data
+def test_reading_a_split_part_again_keeps_the_hold(client: TestClient) -> None:
+    """The part's text is only "Pan 40 1": "Read again" in the inbox used to be able to turn the held line green."""
+    out = client.post("/api/chemist/split/send", json={
+        "chemist_id": "CH020", "text": HELD_ORDER, "lines": _slip_items(client, HELD_ORDER)}).json()
+    again = client.post("/api/orders/parse", data={"message_id": out["message_id"]}).json()
+    got = {ln["brand"]: (ln["status"], ln["reason"]) for ln in again["lines"]}
+    assert got == {"Dolo 650": ("matched", None), "Pan 40": ("uncertain", PETI)}
+    assert _inbox_lines(client, out["message_id"])["Pan 40"]["status"] == "uncertain"
+
+
+@needs_real_data
+def test_a_held_line_sent_to_another_distributor_is_marked_held_there(client: TestClient) -> None:
+    said = "Dolo 650 das patta, ORS ek peti"
+    items = _slip_items(client, said)
+    assert [i.get("status") for i in items] == [None, "uncertain"]
+    out = client.post("/api/chemist/split/send", json={"chemist_id": "CH020", "text": said, "lines": items}).json()
+    assert [e["distributor"] for e in out["elsewhere"]] == ["Mehta"]
+    ext = client.app.state.ctx.store.list_external_orders()[-1]  # type: ignore[attr-defined]
+    assert [(ln["sku_id"], ln["status"], ln["reason"]) for ln in ext["lines"]] == [("SKU0021", "uncertain", PETI)]
+    assert all(ln["status"] == "matched" for ln in _inbox_lines(client, out["message_id"]).values())
+
+
+@needs_real_data
+def test_a_split_with_no_held_line_is_as_before(client: TestClient) -> None:
+    """With or without the new fields, a slip with nothing held gives the same parts, all matched, nothing stored."""
+    said = "Dolo 650 das patta, ORS pachaas"
+    seen = []
+    for items in (_slip_items(client, said), [{**i, "status": "matched", "reason": None, "raw_text": "x"}
+                                              for i in _slip_items(client, said)]):
+        assert all(set(i) >= {"sku_id", "qty"} for i in items)
+        out = client.post("/api/chemist/split/send", json={"chemist_id": "CH020", "text": said, "lines": items}).json()
+        msg = next(m for m in client.get("/api/inbox").json() if m["id"] == out["message_id"])
+        assert "held_lines" not in msg
+        seen.append([(ln["sku_id"], ln["qty"], ln["status"], ln["confidence"], ln["reason"], ln["raw_text"])
+                     for ln in msg["parsed"]["lines"]])
+        assert "status" not in client.app.state.ctx.store.list_external_orders()[-1]["lines"][0]  # type: ignore[attr-defined]
+    assert seen[0] == seen[1] == [("SKU0001", 10, "matched", 1.0, None, "Dolo 650 10")]
+
+
+@needs_real_data
+def test_an_old_phone_without_the_hold_fields_still_sends_and_keeps_its_receipt_digest(client: TestClient) -> None:
+    """A payload of bare {sku_id, qty} behaves as it did, and its retry digest is the one stored before the change."""
+    import hashlib
+
+    items = _slip_items(client, HELD_ORDER, with_hold=False)
+    assert items == [{"sku_id": "SKU0001", "qty": 10}, {"sku_id": "SKU0137", "qty": 1}, {"sku_id": "SKU0021", "qty": 50}]
+    body = {"chemist_id": "CH020", "text": HELD_ORDER, "lines": items, "send_key": "old-phone-1"}
+    first = client.post("/api/chemist/split/send", json=body)
+    assert first.status_code == 200, first.text
+    assert all(ln["status"] == "matched" for ln in _inbox_lines(client, first.json()["message_id"]).values())
+    old_format = ('{"lines":[{"sku_id":"SKU0001","qty":10},{"sku_id":"SKU0137","qty":1},{"sku_id":"SKU0021","qty":50}],'
+                  '"unmatched":[]}')
+    stored = client.app.state.ctx.store.get_split_receipt("CH020:old-phone-1")  # type: ignore[attr-defined]
+    assert stored["digest"] == hashlib.sha256(old_format.encode()).hexdigest()
+    assert client.post("/api/chemist/split/send", json=body).json() == first.json()
+
+
+@needs_real_data
+def test_a_retry_of_a_split_with_a_held_line_returns_the_same_receipt(client: TestClient) -> None:
+    body = {"chemist_id": "CH020", "text": HELD_ORDER, "lines": _slip_items(client, HELD_ORDER), "send_key": "held-123"}
+    first = client.post("/api/chemist/split/send", json=body)
+    assert first.status_code == 200, first.text
+    before = len(client.get("/api/inbox").json())
+    assert client.post("/api/chemist/split/send", json=body).json() == first.json()
+    assert len(client.get("/api/inbox").json()) == before
+    # The hold is part of what was sent: the same key without it is a different order, not a silent replay.
+    bare = {**body, "lines": [{"sku_id": i["sku_id"], "qty": i["qty"]} for i in body["lines"]]}
+    assert client.post("/api/chemist/split/send", json=bare).status_code == 409

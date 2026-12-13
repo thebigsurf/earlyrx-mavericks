@@ -29,7 +29,11 @@ export function ExpirySlip({ chemistId }: { chemistId: string }) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<ReturnClaim | null>(null);
 
-  const picked = useMemo(() => new Set(groups.ret.map(lotKey).filter((k) => !unticked.has(k))), [groups.ret, unticked]);
+  // Only batches on screen go in the return: a batch behind "Show more" is never sent unseen.
+  const picked = useMemo(
+    () => new Set((all ? groups.ret : groups.ret.slice(0, SHOWN)).map(lotKey).filter((k) => !unticked.has(k))),
+    [groups.ret, unticked, all],
+  );
   const toSend = returnLots(lots, picked);
   const value = returnValue(lots, picked);
   const home = report.data?.home ?? "your distributor";
@@ -128,7 +132,7 @@ export function ExpirySlip({ chemistId }: { chemistId: string }) {
             </p>
             <p className="m-0 text-sm text-muted">
               {groups.ret.length} {groups.ret.length === 1 ? "batch" : "batches"} that won&apos;t sell before expiry, each traced to a {home}{" "}
-              delivery. <span lang="hi">वापसी की खिड़की अभी खुली है।</span>
+              delivery. <span lang="hi">अभी वापसी हो सकती है।</span>
             </p>
           </div>
 
@@ -138,10 +142,11 @@ export function ExpirySlip({ chemistId }: { chemistId: string }) {
             ))}
           </ul>
           {hidden > 0 && !sent && (
-            <div className="border-t border-border px-4 py-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 border-t border-border px-4 py-1.5">
               <Button variant="ghost" className="-ml-3" onClick={() => setAll(true)}>
                 Show {hidden} more
               </Button>
+              <span className="text-sm text-muted">Left out of this return until you look at them.</span>
             </div>
           )}
         </>
@@ -216,10 +221,10 @@ export function ExpirySlip({ chemistId }: { chemistId: string }) {
       )}
 
       {sent && (
-        <span className="stamp stamp-press pointer-events-none absolute bottom-3 right-4 text-stamp" aria-hidden="true">
+        <span className="stamp stamp-press pointer-events-none absolute bottom-3 right-4 text-normal" aria-hidden="true">
           <span className="text-2xl">Sent</span>
           <span lang="hi" className="text-sm">
-            भेजा
+            भेज दिया
           </span>
         </span>
       )}

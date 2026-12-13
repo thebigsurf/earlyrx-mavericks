@@ -56,6 +56,12 @@ CASES = [
 ("Dolo 650 das patta aur ORS paanch, aur haan Electral teen dabba",[("Dolo 650",10),("ORS",5),("Electral",3)]),
 ("ORS ke bees packet, Dolo 650 ke das patte, Zinc ke paanch",[("ORS",20),("Dolo 650",10),("Zinc",5)]),
 ("Dolo 650 das patta. Pichli baar Crocin nahi aaya tha",[("Dolo 650",10)]),
+# off-script phrasings a mentor tried: a strength said after a name is never the count, and a lone "nahi" corrects
+("Paracetamol 650 das strip",[("Paracetamol",10)]),
+("Crocin advance 650 do dabba aur Vicks action 500 das patta",[("Crocin Advance",2),("Vicks Action",10)]),
+("Dolo 650 paanch patta nahi teen",[("Dolo 650",3)]),
+("Bhaiya do patta Dolo 650 aur ek Azithral 500, kal tak",[("Dolo 650",2),("Azithral 500",1)]),
+("Limcee 20 strip, Allegra 120 5 strip",[("Limcee",20),("Allegra 120",5)]),
 ]
 
 
@@ -97,8 +103,9 @@ def test_offline_parse_uses_the_reader(client) -> None:
     assert [(ln["brand"], ln["qty"]) for ln in lines] == [("Dolo 650", 20)]
 
 
-def test_single_nahi_corrects_the_count_in_a_fresh_order(cat: Catalogue) -> None:
-    """QA: 'ORS paanch nahi das, Dolo 650 bees' is ORS 10 and Dolo 650 20, not ORS 5 and Dolo 650 10."""
-    lines = [cat.validate_line(ml) for ml in read_spoken_order("ORS paanch nahi das, Dolo 650 bees", cat).lines]
-    assert [(ln.brand or "")[:3] for ln in lines] == ["ORS", "Dol"]
-    assert [ln.qty for ln in lines] == [10, 20]
+def test_strength_not_sold_is_left_for_the_clerk(cat: Catalogue) -> None:
+    # Crocin Advance is sold only as 500 mg, so "Crocin Advance 650" must not pass as a sure line.
+    line = cat.validate_line(read_spoken_order("Crocin advance 650 do dabba", cat).lines[0])
+    assert line.qty == 2 and line.status != "matched"
+    line = cat.validate_line(read_spoken_order("Dolo 650 das patta", cat).lines[0])
+    assert line.status == "matched"

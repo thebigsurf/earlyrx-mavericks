@@ -13,4 +13,3 @@ httpx==0.28.1
 # Optional, imported lazily (STORAGE=firestore / bq.py). Not needed to run.
 # google-cloud-firestore
 # google-cloud-bigquery
-tzdata>=2024.1

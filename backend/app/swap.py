@@ -35,6 +35,20 @@ SIM_NOTE = ("Brand and Jan Aushadhi MRPs are real public lists; your distributor
 
 SaltKey = tuple[tuple[tuple[str, str], ...], str]
 
+# Never offered as a swap, even for the same salt: narrow-margin drugs, insulin and TB combinations need the
+# prescriber, and brand-to-brand bioequivalence can't be assumed from a catalogue row.
+NO_SWAP_MOLECULES = ("theophylline", "etofylline", "insulin", "levothyroxine", "thyroxine", "phenytoin", "warfarin",
+                     "lithium", "digoxin", "carbamazepine", "valproate", "tacrolimus", "cyclosporine", "rifampicin",
+                     "isoniazid", "clozapine")
+NO_SWAP_GROUPS = ("tb_watch",)
+# Release type written in the brand ("Metolar XL 50", "Glycomet SR"): an XL tablet is never the plain one.
+_RELEASE = re.compile(r"\b(sr|xl|er|cr|xr|mr|pr|od|retard)\b|release|prolonged|sustained", re.IGNORECASE)
+
+
+def _with_release(key: SaltKey, *texts: str) -> SaltKey:
+    """Modified-release (SR, XL, ER, prolonged...) is one kind, kept apart from the plain tablet."""
+    return (key[0], key[1] + "|mr") if any(_RELEASE.search(t) and "immediate" not in t.lower() for t in texts) else key
+
 
 def _norm_strength(s: str) -> str:
     return re.sub(r"\s+", "", s.lower())
@@ -58,13 +72,28 @@ def salt_key(molecule: str, strength: str, form: str) -> SaltKey:
 
 
 def sku_salt(sku: Sku) -> SaltKey:
-    return salt_key(sku.molecule, sku.strength, sku.form)
+    return _with_release(salt_key(sku.molecule, sku.strength, sku.form), sku.brand, sku.molecule)
+
+
+def never_swap(sku: Sku) -> bool:
+    mol = sku.molecule.lower()
+    return sku.group in NO_SWAP_GROUPS or any(m in mol for m in NO_SWAP_MOLECULES)
+
+
+def _paired(key: SaltKey) -> bool:
+    """A combination whose strengths don't pair one-to-one with its molecules can't be compared safely."""
+    pairs = key[0]
+    return not (any(m == "*" for m, _ in pairs) and len(pairs) > 2)
 
 
 def same_salt(catalogue: Catalogue, sku: Sku) -> list[Sku]:
-    """Other catalogue brands with exactly this salt, strength and form."""
+    """Other catalogue brands with exactly this salt, strength, form and release type. None for drugs that are
+    never swapped at the counter (see NO_SWAP_MOLECULES)."""
     key = sku_salt(sku)
-    return [s for s in catalogue.skus.values() if s.sku_id != sku.sku_id and sku_salt(s) == key]
+    if never_swap(sku) or not _paired(key):
+        return []
+    return [s for s in catalogue.skus.values()
+            if s.sku_id != sku.sku_id and not never_swap(s) and sku_salt(s) == key]
 
 
 def _pack(text: str) -> tuple[float, str] | None:
@@ -118,7 +147,7 @@ def load_jan_aushadhi(path: Path) -> dict[SaltKey, JaRow]:
         return {}
     out: dict[SaltKey, JaRow] = {}
     for r in rows:
-        key = salt_key(r["molecule"], r["strength"], r["form"])
+        key = _with_release(salt_key(r["molecule"], r["strength"], r["form"]), r["generic_name"], r["molecule"])
         match: Literal["exact", "near"] = "near" if r.get("match") == "near" else "exact"
         out.setdefault(key, JaRow(r["drug_code"], r["generic_name"], r["unit_size"], float(r["mrp_rs"]), match,
                                   r.get("note") or "", key))
@@ -126,6 +155,8 @@ def load_jan_aushadhi(path: Path) -> dict[SaltKey, JaRow]:
 
 
 def jan_aushadhi_for(sku: Sku, ja: dict[SaltKey, JaRow]) -> JanAushadhi | None:
+    if never_swap(sku):
+        return None
     row = ja.get(sku_salt(sku))
     if row is None:
         return None
@@ -157,6 +188,12 @@ def plan_swaps(lines: list[tuple[int, str, int]], home: Account | None, catalogu
     distributor can't fill it and has a same-salt brand that can. Among those, the brand this shop has ordered most
     comes first (it already sells it), then the cheaper one."""
     stocked = stocked or Counter()
+    # Stock the slip already takes: every line's own item first, then each swap's new brand once it is chosen, so
+    # two lines never count the same packs as free.
+    taken: Counter[str] = Counter()
+    for _, sku_id, qty in lines:
+        if qty > 0:
+            taken[sku_id] += qty
     swaps: list[SwapLine] = []
     salts: list[SaltLine] = []
     seen: set[str] = set()
@@ -170,14 +207,17 @@ def plan_swaps(lines: list[tuple[int, str, int]], home: Account | None, catalogu
         if home is None:
             continue
         have = home.offers.get(sku_id)
-        if have is not None and have.available >= qty:
+        if have is not None and have.available - (taken[sku_id] - qty) >= qty:
             continue
         # Same tablets, not same strips: the count is converted by pack size before checking stock.
         options = [(s, home.offers[s.sku_id], n) for s in same_salt(catalogue, sku)
-                   if s.sku_id in home.offers and home.offers[s.sku_id].available >= (n := swap_qty(qty, sku.pack, s.pack))]
+                   if s.sku_id in home.offers
+                   and home.offers[s.sku_id].available - taken[s.sku_id] >= (n := swap_qty(qty, sku.pack, s.pack))]
         if not options:
             continue
         to, offer, to_qty = min(options, key=lambda o: (-stocked[o[0].sku_id], o[1].price * o[2], o[0].brand))
+        taken[sku_id] -= qty
+        taken[to.sku_id] += to_qty
         if have is None:
             short = f"{home.short_name} doesn't carry {sku.brand}."
         elif have.available <= 0:

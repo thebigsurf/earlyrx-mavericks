@@ -19,7 +19,7 @@ export function pickSamples(messages: InboxMessage[], chemistName: (id: string) 
   let p = 0;
   for (const m of messages) {
     const url = api.mediaUrl(m);
-    if (!url || !m.media) continue;
+    if (!url || !m.media?.startsWith("samples/")) continue;
     if (m.type === "voice" && v < 3) {
       v += 1;
       out.push({ id: m.id, label: `Voice note ${v}, ${chemistName(m.chemist_id)}`, kind: "audio", chemistId: m.chemist_id, media: m.media, url });

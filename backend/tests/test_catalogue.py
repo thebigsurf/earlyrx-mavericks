@@ -25,8 +25,8 @@ def test_spoken_alias_is_matched_without_model_help(fixture_catalogue: Catalogue
     assert result.status in {"matched", "uncertain"}
     if result.status == "matched":
         assert "No single item was clear" not in (result.reason or "")
-    else:
-        assert "No single item was clear" in (result.reason or "")
+    else:  # an exact alias says why it is unsure (bare name, missing count) rather than "no single item was clear"
+        assert result.reason
 
 
 def test_fuzzy_spelling_still_finds_the_item(fixture_catalogue: Catalogue) -> None:

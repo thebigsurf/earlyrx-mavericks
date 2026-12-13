@@ -15,6 +15,8 @@ import logging
 import threading
 import uuid
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,7 +31,7 @@ log = logging.getLogger("earlyrx.store")
 
 COLLECTIONS = ("orders", "parses", "audit", "asha_reports", "explanations", "approvals", "parse_log", "messages",
                "stockouts", "ai_usage", "field_notes", "learned_aliases",
-               "alerts_seen", "external_orders", "returns", "refills", "ledger",
+               "alerts_seen", "external_orders", "split_receipts", "returns", "refills", "ledger",
                "public_advisories")
 
 
@@ -195,6 +197,11 @@ class Store(ABC):
     @abstractmethod
     def _put(self, collection: str, key: str, doc: dict[str, Any]) -> None: ...
 
+    @contextmanager
+    def batch(self) -> Iterator[None]:
+        """Group related writes. Only LocalStore provides rollback and single-commit persistence."""
+        yield
+
     # version counter used to invalidate computed signal -----------------------
     def __init__(self) -> None:
         self._version = 0
@@ -222,6 +229,12 @@ class Store(ABC):
         return self._list("orders")
 
     # parts of a split order sent to the chemist's other (simulated) distributors ----------
+    def get_split_receipt(self, key: str) -> dict[str, Any] | None:
+        return self._get("split_receipts", key)
+
+    def save_split_receipt(self, key: str, receipt: dict[str, Any]) -> None:
+        self._put("split_receipts", key, receipt)
+
     def add_external_order(self, order: dict[str, Any]) -> None:
         self._append("external_orders", order)
         self._bump()
@@ -344,6 +357,8 @@ class LocalStore(Store):
         super().__init__()
         self._lock = threading.RLock()
         self._file = state_file
+        self._batching = False
+        self._dirty = False
         self._lists: dict[str, list[dict[str, Any]]] = {c: [] for c in COLLECTIONS}
         self._maps: dict[str, dict[str, dict[str, Any]]] = {c: {} for c in COLLECTIONS}
         self._load()
@@ -351,16 +366,42 @@ class LocalStore(Store):
     def _load(self) -> None:
         if not self._file or not self._file.exists():
             return
+        lists: dict[str, list[dict[str, Any]]] = {}
+        maps: dict[str, dict[str, dict[str, Any]]] = {}
         try:
-            raw = json.loads(self._file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            log.warning("state file unreadable; starting with empty state")
+            raw = json.loads(self._file.read_text(encoding="utf-8-sig"))  # some editors save with a byte-order mark
+            if not isinstance(raw, dict):
+                raise ValueError("Expected an object")
+            for name in COLLECTIONS:
+                entry = raw.get(name, {})
+                if not isinstance(entry, dict):
+                    raise ValueError(name)
+                rows, docs = entry.get("list", []), entry.get("map", {})
+                if (not isinstance(rows, list) or not isinstance(docs, dict)
+                        or not all(isinstance(row, dict) for row in rows)
+                        or not all(isinstance(doc, dict) for doc in docs.values())):
+                    raise ValueError(name)
+                lists[name], maps[name] = rows, docs
+        except (OSError, ValueError, RecursionError) as exc:  # RecursionError: JSON nested too deeply
+            self._set_aside(exc)
             return
-        for name in COLLECTIONS:
-            entry = raw.get(name, {})
-            self._lists[name] = list(entry.get("list", []))
-            self._maps[name] = dict(entry.get("map", {}))
+        # Nothing is taken from a file until all of it has been checked.
+        self._lists, self._maps = lists, maps
         self._version = 1
+
+    def _set_aside(self, cause: Exception) -> None:
+        """A state file that cannot be read must not stop the server from starting. It is moved beside the original
+        under a new name, so the next write cannot replace the only copy, and the store starts empty."""
+        assert self._file is not None
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        kept = self._file.with_name(f"{self._file.name}.corrupt-{stamp}")
+        try:
+            self._file.rename(kept)
+        except OSError:
+            log.exception("could not read local state (%r) or move %s aside; starting with empty state, and the "
+                          "next write will replace that file", cause, self._file)
+            return
+        log.warning("could not read local state (%r); kept it as %s and started with empty state", cause, kept)
 
     def _persist(self) -> None:
         if not self._file:
@@ -368,16 +409,42 @@ class LocalStore(Store):
         payload = {n: {"list": self._lists[n], "map": self._maps[n]} for n in COLLECTIONS}
         try:
             self._file.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self._file.with_suffix(".tmp")
+            tmp = self._file.with_name(self._file.name + ".tmp")
             tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             tmp.replace(self._file)
-        except OSError:
-            log.warning("could not persist state file")
+        except OSError as exc:
+            log.exception("could not persist state file")
+            raise AppError(503, "storage_unavailable", "Could not save local state. Please retry.") from exc
+
+    @contextmanager
+    def batch(self) -> Iterator[None]:
+        """Commit related local writes with one atomic rename. Keep network and signal work outside this lock."""
+        with self._lock:
+            if self._batching:
+                yield
+                return
+            # Rows are append-only and documents are replaced, never mutated in place.
+            lists = self._lists
+            lengths = {key: len(rows) for key, rows in lists.items()}
+            maps = {key: docs.copy() for key, docs in self._maps.items()}
+            self._batching, self._dirty = True, False
+            try:
+                yield
+                if self._dirty:
+                    self._persist()
+            except BaseException:
+                for key, rows in lists.items():
+                    del rows[lengths[key]:]
+                self._lists, self._maps = lists, maps
+                self._bump()  # discard cached calculations even if a version was read mid-write
+                raise
+            finally:
+                self._batching = self._dirty = False
 
     def _append(self, collection: str, doc: dict[str, Any]) -> None:
-        with self._lock:
+        with self.batch():
             self._lists[collection].append(copy.deepcopy(doc))
-            self._persist()
+            self._dirty = True
 
     def _list(self, collection: str) -> list[dict[str, Any]]:
         with self._lock:
@@ -389,16 +456,16 @@ class LocalStore(Store):
             return copy.deepcopy(doc) if doc is not None else None
 
     def _put(self, collection: str, key: str, doc: dict[str, Any]) -> None:
-        with self._lock:
+        with self.batch():
             self._maps[collection][key] = copy.deepcopy(doc)
-            self._persist()
+            self._dirty = True
 
     def reset(self) -> None:
         """Clear all demo state (used by tests and the reset endpoint)."""
-        with self._lock:
+        with self.batch():
             self._lists = {c: [] for c in COLLECTIONS}
             self._maps = {c: {} for c in COLLECTIONS}
-            self._persist()
+            self._dirty = True
             self._bump()
 
 

@@ -8,6 +8,12 @@ import { Button } from "../ui/Button";
 import { EmptyState, ErrorPanel, Skeleton } from "../ui/States";
 import type { ApiError } from "../../api";
 
+/** Received in the last ten minutes of real time. The demo's own messages are dated on the demo day, so only a live send is. */
+export function justIn(receivedAt: string, now: number = Date.now()): boolean {
+  const at = Date.parse(receivedAt);
+  return Number.isFinite(at) && now - at >= 0 && now - at < 10 * 60 * 1000;
+}
+
 export interface ListMessage {
   id: string;
   chemist_id: string;
@@ -65,7 +71,7 @@ export function MessageList({ messages, loading, error, onRetry, selectedId, onS
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
-      <div className="space-y-3 border-b border-border p-4">
+      <div className="space-y-2 border-b border-border px-3 py-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-h3">
             Messages
@@ -73,11 +79,11 @@ export function MessageList({ messages, loading, error, onRetry, selectedId, onS
               {messages.length}
             </span>
           </h2>
-          <Button size="sm" variant="secondary" icon={<Plus size={16} aria-hidden="true" />} onClick={onNew}>
+          <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" icon={<Plus size={16} aria-hidden="true" />} onClick={onNew}>
             New message
           </Button>
         </div>
-        <div role="radiogroup" aria-label="Filter messages" className="flex flex-wrap gap-2">
+        <div role="radiogroup" aria-label="Filter messages" className="flex flex-wrap gap-1.5">
           {FILTERS.map(([id, label]) => (
             <button
               key={id}
@@ -86,7 +92,7 @@ export function MessageList({ messages, loading, error, onRetry, selectedId, onS
               aria-checked={filter === id}
               onClick={() => onFilter(id)}
               className={cx(
-                "min-h-11 md:min-h-9 rounded-full px-3 text-sm font-medium",
+                "min-h-9 rounded-full px-3 text-sm font-medium",
                 filter === id ? "bg-accent text-accentFg" : "border border-borderStrong bg-surface hover:bg-sunken",
               )}
             >
@@ -131,7 +137,7 @@ export function MessageList({ messages, loading, error, onRetry, selectedId, onS
                     aria-keyshortcuts="ArrowDown ArrowUp"
                     onClick={() => onSelect(m.id)}
                     className={cx(
-                      "relative flex min-h-[72px] w-full items-center gap-3 px-4 py-2 text-left hover:bg-sunken",
+                      "relative flex min-h-[68px] w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-sunken",
                       selected && "bg-accentSoft hover:bg-accentSoft",
                     )}
                   >
@@ -151,6 +157,7 @@ export function MessageList({ messages, loading, error, onRetry, selectedId, onS
                       <span className="mt-1 flex items-center gap-2">
                         <MessageStatusPill status={m.status} hasFlags={m.hasFlags} />
                         {m.local && <span className="text-xs text-muted">Added now</span>}
+                        {!m.local && justIn(m.received_at) && <span className="label-xs text-accentText">Just in</span>}
                         <span className="ml-auto flex items-center gap-1.5">
                           {chemist && <span className="mono text-xs text-muted">{chemist.pin}</span>}
                           <span className="rounded bg-sunken px-1.5 text-xs uppercase">{chemist ? langOf(chemist.language) : ""}</span>

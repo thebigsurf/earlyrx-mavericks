@@ -14,8 +14,7 @@ const VARIANT: Record<Variant, string> = {
 };
 
 const SIZE: Record<Size, string> = {
-  // 44px on phones (thumb targets), compact 36px once there's a mouse-sized layout.
-  sm: "min-h-11 md:min-h-9 px-3 text-[0.9375rem] rounded-md",
+  sm: "min-h-9 px-3 text-[0.9375rem] rounded-md",
   md: "min-h-11 px-4 text-[0.9375rem] rounded-md",
   lg: "min-h-12 px-5 text-base rounded-md",
   asha: "min-h-14 px-6 text-xl w-full rounded-lg",

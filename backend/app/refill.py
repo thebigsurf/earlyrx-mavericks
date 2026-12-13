@@ -30,6 +30,7 @@ from typing import Any
 from .catalogue import Catalogue
 from .expiry import Lot, pace
 from .models import RefillPatient, RefillReport, RefillStatus, RefillStock
+from .spoken import NUMBER_WORDS, english_compounds
 
 EVERY_DAYS = 30
 LAPSED_AFTER = 7  # overdue by more than this: the patient has likely gone elsewhere or stopped
@@ -37,7 +38,8 @@ DUE_WITHIN = 2
 SOON_WITHIN = 7
 MAX_SEEDED = 10
 SIM_NOTE = ("Simulated patients, seeded from this shop's own BP and diabetes ordering; patients you add are kept. "
-            "Names stay on this screen, and reminders are not really sent.")
+            "Names stay in this shop's register, never in a distributor message, the audit log or the outbreak signal, "
+            "and reminders are not really sent.")
 LABELS = ("Sharma ji", "Patil kaka", "Khan sahab", "D'Souza aunty", "Iyer ji", "Shaikh bhai", "Gupta ji", "More tai",
           "Pawar kaka", "Fernandes uncle", "Joshi ji", "Kulkarni aunty", "Ansari sahab", "Desai ji", "Naik kaka",
           "Pillai aunty")
@@ -109,6 +111,8 @@ def replay(patients: list[Patient], events: Iterable[dict[str, Any]], chemist_id
                 by_id[pid] = replace(p, reminded_on=day)
             elif kind == "stop":
                 by_id[pid] = replace(p, stopped=True)
+            elif kind == "resume":
+                by_id[pid] = replace(p, stopped=False)
     return list(by_id.values())
 
 
@@ -148,24 +152,25 @@ def reminder(p: Patient, brand: str, unit: str, shop: str, st: RefillStatus, due
     """The message to the patient, in their language, from the shop. It never tells anyone to start or stop a
     medicine; for a lapsed patient it leaves room for a doctor's change."""
     u, d = unit_word(unit, p.qty, p.lang), _day(due)
+    name = greeting(p.label)
     gone = due < today
     if p.lang == "en":
         if st == "lapsed":
-            return (f"Hello {p.label}, your {brand} ran out around {d}. It's kept aside for you at {shop}. "
+            return (f"Hello {name}, your {brand} ran out around {d}. You can pick it up at {shop}. "
                     "If your doctor changed it, just let us know.")
-        return (f"Hello {p.label}, your {brand} ({p.qty} {u}) {'ran out on' if gone else 'runs out on'} {d}. "
-                f"It's kept aside for you at {shop}.")
+        return (f"Hello {name}, your {brand} ({p.qty} {u}) {'ran out on' if gone else 'runs out on'} {d}. "
+                f"You can pick it up at {shop}.")
     if p.lang == "mr":
         if st == "lapsed":
-            return (f"Namaskar {p.label}, tumchi {brand} {d} la samapli. {shop} madhe tumchya sathi theval aahe. "
+            return (f"Namaskar {name}, tumchi {brand} {d} la samapli. {shop} madhe milel. "
                     "Doctoranni aushadh badalla asel tar sanga.")
-        return (f"Namaskar {p.label}, tumchi {brand} ({p.qty} {u}) {d} {'la samapli' if gone else 'paryant purel'}. "
-                f"{shop} madhe tumchya sathi theval aahe.")
+        return (f"Namaskar {name}, tumchi {brand} ({p.qty} {u}) {d} {'la samapli' if gone else 'paryant purel'}. "
+                f"{shop} madhe milel.")
     if st == "lapsed":
-        return (f"Namaste {p.label}, aapki {brand} {d} ko khatam ho gayi thi. {shop} mein aapke liye rakhi hai. "
+        return (f"Namaste {name}, aapki {brand} {d} ko khatam ho gayi thi. {shop} mein mil jayegi. "
                 "Doctor ne dawai badli ho to bata dijiye.")
-    return (f"Namaste {p.label}, aapki {brand} ({p.qty} {u}) {d} {'ko khatam ho gayi' if gone else 'tak chalegi'}. "
-            f"{shop} mein aapke liye rakh di hai, aakar le jaiye.")
+    return (f"Namaste {name}, aapki {brand} ({p.qty} {u}) {d} {'ko khatam ho gayi' if gone else 'tak chalegi'}. "
+            f"{shop} mein mil jayegi, aakar le jaiye.")
 
 
 def report(chemist: dict[str, Any], catalogue: Catalogue, patients: list[Patient], today: date) -> RefillReport:
@@ -201,7 +206,16 @@ BOUGHT = re.compile(r"(le\s+(liya|liye|li|gaye|gayi|gaya|gye)\b|aa\s+(gaye|gayi|
 STOP = re.compile(r"(band\s+kar|\bstop\b|chhod|chod\s+d|nahi\s+lenge|बंद|छोड़|बंद\s+करा)", re.IGNORECASE)
 REMIND = re.compile(r"(yaad\s+dila|\bremind\b|message\s+bhej|याद\s+दिला|आठवण)", re.IGNORECASE)
 WEEK = re.compile(r"(har\s+hafte|every\s+week|weekly|हर\s+हफ्ते|हर\s+हफ़्ते|दर\s+आठवड)", re.IGNORECASE)
-DAYS = re.compile(r"(\d+)\s*(din|days|दिन|दिवस)", re.IGNORECASE)
+DAYS = re.compile(r"(-?\d+(?:\.\d+)?|[a-z\u0900-\u097f]+)\s*(din|days?|दिन|दिवस|hafte|hafton|weeks?|हफ्ते|हफ़्ते|आठवडे|mahine|mahino|months?|महीने|महिने)(?![\w\u0900-\u097f])",
+                  re.IGNORECASE)
+PER_UNIT = {"din": 1, "day": 1, "days": 1, "दिन": 1, "दिवस": 1, "hafte": 7, "hafton": 7, "week": 7, "weeks": 7,
+            "हफ्ते": 7, "हफ़्ते": 7, "आठवडे": 7, "mahine": 30, "mahino": 30, "month": 30, "months": 30, "महीने": 30,
+            "महिने": 30}
+COUNT_WORDS = {**NUMBER_WORDS, "don": 2, "tin": 3}
+SINGLE_INTERVAL = {"a", "per", "every", "har", "हर", "दर"}
+# Said about the patient, not to them: kept on the register, left out of the message the patient gets.
+CONDITION_WORDS = {"diabetes", "diabetic", "sugar", "bp", "wali", "wale", "wala", "waali", "waale", "heart", "thyroid",
+                   "patient", "mareez", "मरीज़", "मरीज", "शुगर", "वाली", "वाले", "वाला"}
 FILLER = re.compile(r"[\s,.:;!?-]+$|\s+(ka|ki|ke|ko|को|का|की|के|ला|चा|ची|चे|for)$", re.IGNORECASE)
 
 
@@ -229,8 +243,11 @@ def narrow(p: Patient | None, patients: list[Patient], text: str, brand_of: Call
     if p is None:
         return None
     low = text.lower()
-    said = [x for x in patients if x.label == p.label and brand_of(x.sku_id).lower() in low]
-    return said[0] if len(said) == 1 else p
+    said = [x for x in patients if x.label.lower() == p.label.lower() and brand_of(x.sku_id).lower() in low]
+    if not said:
+        return p
+    active = [x for x in said if not x.stopped]
+    return active[0] if len(active) == 1 else None
 
 
 def intent(text: str) -> str:
@@ -243,11 +260,67 @@ def intent(text: str) -> str:
     return "add"
 
 
-def every_from(text: str) -> int:
+def every_from(text: str) -> int | None:
+    """Resolve the refill interval separately from a dose's 'per day'."""
+    dose = daily_dose(text)
+    if DAILY.search(text) and DOSE.search(text) and dose is None:
+        return None  # an unusable dose cannot double as a pack count
+    intervals: set[int] = set()
+    for m in DAYS.finditer(english_compounds(text)):
+        word, per = m.group(1).lower(), PER_UNIT[m.group(2).lower()]
+        if dose is not None and per == 1 and word in SINGLE_INTERVAL:
+            continue
+        if word in SINGLE_INTERVAL:
+            n = 1
+        else:
+            n = int(word) if re.fullmatch(r"-?\d+", word) else COUNT_WORDS.get(word)
+        if n is None or not 1 <= n * per <= 120:
+            return None
+        intervals.add(n * per)
     if WEEK.search(text):
-        return 7
-    m = DAYS.search(text)
-    return max(1, min(int(m.group(1)), 120)) if m else EVERY_DAYS
+        intervals.add(7)
+    return next(iter(intervals), EVERY_DAYS) if len(intervals) <= 1 else None
+
+
+# "roz do goli", "subah shaam ek goli", "2 tablets a day": a daily dose, not strips a month. Converted to strips for the
+# refill interval from the pack size, and read back with the dose so the chemist can check the sum.
+DAILY = re.compile(r"(?<!\w)(roz|rozana|roj|daily|har\s+din|every\s+day|per\s+day|a\s+day|din\s+(?:mein|me|bhar)|"
+                   r"subah\s+shaam|subah|shaam|raat|morning|night|twice|thrice|baar|times|रोज़?|रोजाना|दररोज|रोज|"
+                   r"सुबह|शाम|रात|बार|दिवसातून|सकाळ|संध्याकाळ)(?!\w)", re.IGNORECASE)
+DOSE = re.compile(r"(?<!\w)(-?\d+(?:\.\d+)?|[a-z\u0900-\u097f]+)\s*(?:goli|goliyan|goliyaan|tablets?|tabs?|capsules?|caps?|"
+                  r"गोली|गोलियां|गोळी|गोळ्या)(?!\w)", re.IGNORECASE)
+TWICE = re.compile(r"(subah\s+(?:aur\s+)?shaam|subah\s+(?:aur\s+)?raat|morning\s+and\s+(?:night|evening)|twice|do\s+baar|"
+                   r"2\s+baar|2\s+times|two\s+times|सुबह\s+(?:और\s+)?शाम|दो\s+बार|दोन\s+वेळा|सकाळ\s+संध्याकाळ)", re.IGNORECASE)
+THRICE = re.compile(r"(thrice|teen\s+baar|3\s+baar|3\s+times|three\s+times|तीन\s+बार|तीन\s+वेळा)", re.IGNORECASE)
+
+
+def daily_dose(text: str) -> int | None:
+    """Tablets a day when a daily dose was said ("roz do goli" gives 2, "subah shaam ek goli" 2), else None."""
+    if not DAILY.search(text):
+        return None
+    doses = list(DOSE.finditer(text))
+    if len(doses) != 1:
+        return None
+    word = doses[0].group(1).lower()
+    n = int(word) if word.isdigit() else COUNT_WORDS.get(word)
+    if not n:
+        return None
+    times = 3 if THRICE.search(text) else 2 if TWICE.search(text) else 1
+    return n * times if 1 <= n * times <= 12 else None
+
+
+def strips_for_interval(per_day: int, pack: str, days: int) -> int | None:
+    """Whole packs needed to cover the stated interval, rounded up."""
+    m = re.search(r"(\d+)\s*(?:tablet|capsule|tab|cap)", pack.lower())
+    if not m or int(m.group(1)) <= 0:
+        return None
+    return -(-per_day * days // int(m.group(1)))
+
+
+def greeting(label: str) -> str:
+    """How the message addresses the patient: the label without what the chemist said about their condition."""
+    kept = [w for w in label.split() if w.lower().strip(",.") not in CONDITION_WORDS]
+    return " ".join(kept) or label
 
 
 def label_before(text: str, raw: str) -> str:
@@ -267,22 +340,35 @@ def label_before(text: str, raw: str) -> str:
 
 
 def reply(action: str, lang: str, p: Patient | None = None, brand: str = "", unit: str = "",
-          due: date | None = None) -> str:
+          due: date | None = None, per_day: int | None = None) -> str:
     if p is None or action == "unclear":
         return {"en": "Which patient? Say their name and medicine, like “Sharma ji, Glycomet 500, two strips a month”.",
                 "mr": "Konta patient? Nav ani aushadh sanga, jase “Sharma ji, Glycomet 500, don patta mahinyala”."}.get(
             lang, "Kaun se mareez? Naam aur dawai boliye, jaise “Sharma ji, Glycomet 500, do patta har mahine”.")
     u, d = unit_word(unit, p.qty, lang), _day(due) if due else ""
+    if action == "check":
+        dose = ({"en": f" ({per_day} a day)", "mr": f" (roj {per_day} goli)"}.get(lang, f" (roz {per_day} goli)")
+                if per_day else "")
+        return {"en": f"Add this? {p.label}: {brand}, {p.qty} {u} every {every_words(p.every_days, 'en')}{dose}.",
+                "mr": f"He jodu ka? {p.label}, {brand}, {p.qty} {u} {every_words(p.every_days, 'mr')}{dose}."}.get(
+            lang, f"Ye jodun? {p.label}, {brand}, {p.qty} {u} har {every_words(p.every_days, 'hi')}{dose}.")
     if action == "add":
-        return {"en": f"Added {p.label}: {brand}, {p.qty} {u} every {every_words(p.every_days, 'en')}.",
-                "mr": f"Jodla: {p.label}, {brand}, {p.qty} {u} {every_words(p.every_days, 'mr')}."}.get(
-            lang, f"Jod diya: {p.label}, {brand}, {p.qty} {u} har {every_words(p.every_days, 'hi')}.")
+        dose = ({"en": f" ({per_day} a day)", "mr": f" (roj {per_day} goli)"}.get(lang, f" (roz {per_day} goli)")
+                if per_day else "")
+        return {"en": f"Added {p.label}: {brand}, {p.qty} {u} every {every_words(p.every_days, 'en')}{dose}.",
+                "mr": f"Jodla: {p.label}, {brand}, {p.qty} {u} {every_words(p.every_days, 'mr')}{dose}."}.get(
+            lang, f"Jod diya: {p.label}, {brand}, {p.qty} {u} har {every_words(p.every_days, 'hi')}{dose}.")
     if action == "bought":
         return {"en": f"Noted. I'll remind {p.label} about {brand} on {d}.",
                 "mr": f"Nond keli. {p.label} yanna {brand} sathi {d} la aathavan karun deil."}.get(
             lang, f"Theek hai, {p.label} ko {brand} ke liye {d} ko yaad dilaunga.")
     if action == "remind":
-        return {"en": f"Reminder sent to {p.label}.", "mr": f"{p.label} yanna aathavan pathavli."}.get(
-            lang, f"{p.label} ko yaad dila diya.")
+        return {"en": f"Marked {p.label} as reminded. In this demo nothing is really sent.",
+                "mr": f"{p.label} yanna aathavan dili ase nondla. Demo madhe kharach message jat nahi."}.get(
+            lang, f"{p.label} ko yaad dilaya, note kar liya. Demo mein message sach mein nahi jaata.")
+    if action == "already":
+        return {"en": f"{p.label} is already on the register for {brand}.",
+                "mr": f"{p.label} {brand} sathi aadhich yaadit aahet."}.get(
+            lang, f"{p.label} {brand} ke liye pehle se list mein hain.")
     return {"en": f"Stopped reminders for {p.label}'s {brand}.", "mr": f"{p.label} yanchi {brand} aathavan band keli."}.get(
         lang, f"{p.label} ki {brand} ka reminder band kar diya.")

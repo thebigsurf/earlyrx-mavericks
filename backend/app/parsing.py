@@ -19,18 +19,11 @@ from pathlib import Path
 from typing import Any
 
 from .spoken import to_latin, words_to_digits
-from .order_reader import _language as spoken_language
-from .order_reader import FILLERS, read_spoken_order
-from .checks import model_said, part_count, rules_reading, second_reader, strength_and_form
-from .readback import read_back
-from .catalogue import Catalogue, normalise
+from .order_reader import FILLERS, ReadLine, read_spoken_order, safe_to_show, without_names
+from .catalogue import CONFIDENCE_THRESHOLD, Catalogue, normalise
 from .errors import BadRequest, UpstreamError
 from .gemini import GeminiClient, GeminiResult, Media
 from .models import (
-    MAX_ASHA_CASES,
-    MAX_ASHA_HOUSEHOLDS,
-    MAX_LINE_QTY,
-    MAX_RAW_TEXT,
     AshaStructured,
     ModelOrderLine,
     ModelOrderOut,
@@ -47,14 +40,6 @@ _MIME_BY_SUFFIX = {
     ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac", ".webm": "audio/webm",
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".heic": "image/heic",
 }
-# The only types an upload may have, each with the one suffix its stored copy gets. The suffix and the type a stored
-# upload is served with both come from here, never from the sender's filename or declared type.
-SUFFIX_BY_MIME = {mime: suffix for suffix, mime in reversed(_MIME_BY_SUFFIX.items())}
-# Other names browsers and phones give the same types.
-_MIME_ALIASES = {"audio/x-m4a": "audio/mp4", "audio/m4a": "audio/mp4", "audio/x-wav": "audio/wav",
-                 "audio/wave": "audio/wav", "audio/mp3": "audio/mpeg", "audio/x-aac": "audio/aac",
-                 "audio/x-flac": "audio/flac", "audio/opus": "audio/ogg", "image/jpg": "image/jpeg",
-                 "image/heif": "image/heic"}
 
 ORDER_SYSTEM = """You are the order desk assistant of an Indian medicine distributor. A chemist (shop owner) sent a \
 WhatsApp voice note, a photo of a handwritten list, or a text message. It may be in Hindi, Marathi, English or a mix \
@@ -137,8 +122,7 @@ def detect_mime(upload: Upload, kinds: tuple[str, ...]) -> str:
     mime = _MIME_BY_SUFFIX.get(suffix)
     if mime is None and upload.content_type:
         declared = upload.content_type.split(";")[0].strip().lower()
-        declared = _MIME_ALIASES.get(declared, declared)
-        if declared in SUFFIX_BY_MIME:  # a known type only: "image/svg+xml" or "image/x" is not a photo
+        if declared.startswith(("audio/", "image/")):
             mime = declared
     if mime is None or not mime.startswith(tuple(f"{k}/" for k in kinds)):
         allowed = " or ".join(kinds)
@@ -221,10 +205,9 @@ _UNIT_MAP = {"patta": "strip", "pattay": "strip", "patte": "strip", "dabba": "bo
 _SHORT_RE = re.compile(r"\b(nahi|nahin|nai|short|khatam|not available|out of stock|na aaya|nahi aaya)\b", re.I)
 _QTY_UNIT_RE = re.compile(rf"(\d+)\s*{_UNITS}\b", re.I)
 _TRAILING_QTY_RE = re.compile(r"^(.*[A-Za-z])\s+(\d{1,2})$")
+# "Azithromycin 500 10": a strength, then a short number at the very end, which is the count.
+_STRENGTH_THEN_QTY_RE = re.compile(r"^(.*[A-Za-z]\s+\d{2,4})\s+(\d{1,2})$")
 _X_QTY_RE = re.compile(r"\bx\s*(\d+)\b|\b(\d+)\s*x\b", re.I)
-
-
-_SPOKEN_FIX_RE = re.compile(r"\b(\d+)(\s*[a-z]+)?\s+(?:nahi|nahin|nai|na)\b[\s,]*(\d+)\b", re.IGNORECASE)
 
 
 def rule_based_lines(text: str) -> ModelOrderOut:
@@ -233,8 +216,6 @@ def rule_based_lines(text: str) -> ModelOrderOut:
     unavailable: list[str] = []
     # Spoken orders: Devanagari from hi-IN speech recognition, and number words ("das patta" is 10 strips).
     text = words_to_digits(to_latin(text))
-    # "ORS 5 nahi 10": the chemist corrected the number while speaking; keep only the second one.
-    text = _SPOKEN_FIX_RE.sub(lambda m: f"{m.group(3)}{m.group(2) or ''}", text)
     for segment in re.split(r"[\n,;]+|\s+aur\s+|\s+and\s+|\s*\+\s*", text):
         segment = segment.strip(" .-")
         if not segment:
@@ -256,18 +237,16 @@ def rule_based_lines(text: str) -> ModelOrderOut:
                 cleaned = segment.replace(m.group(0), " ")
             else:
                 # "ors 25": a short trailing number after a name is the quantity; 3 digits or more is a strength.
-                m = _TRAILING_QTY_RE.search(segment)
+                m = _TRAILING_QTY_RE.search(segment) or _STRENGTH_THEN_QTY_RE.search(segment)
                 if m:
                     qty = int(m.group(2))
                     cleaned = m.group(1)
         unit = _UNIT_MAP.get(unit or "", unit)
         cleaned = re.sub(r"\s+", " ", cleaned).strip()
-        if qty is None and (fill := re.findall(r"[a-z]+", cleaned.lower())) and all(w in FILLERS for w in fill):
-            continue  # "um", "haan bhaiya": filler is never an order line
         if cleaned:
             lines.append(ModelOrderLine(raw_text=cleaned, qty=qty, unit=unit, confidence=0.6))
     return ModelOrderOut(language="en", transcript=text, lines=lines, not_available=unavailable,
-                         notes="")
+                         notes="Read by the offline rule-based reader (no Gemini call).")
 
 
 def coerce_order_output(expected: dict[str, Any]) -> ModelOrderOut:
@@ -317,9 +296,8 @@ def _is_struck(line: ModelOrderLine, struck_out: list[str]) -> bool:
 def _struck_line(line: ModelOrderLine) -> OrderLine:
     """A crossed-out item that still reached the lines: shown red (unknown) with a reason, never green."""
     cleaned = _STRUCK_MARK_RE.sub("", line.raw_text).strip(" []:-") or line.raw_text
-    qty = line.qty if line.qty is not None and 1 <= line.qty <= MAX_LINE_QTY else 1
     return OrderLine(
-        raw_text=cleaned[:MAX_RAW_TEXT], qty=qty, unit=line.unit, confidence=0.0, status="unknown",
+        raw_text=cleaned, qty=line.qty or 1, unit=line.unit, confidence=0.0, status="unknown",
         reason="Crossed out on the list, so the chemist cancelled it. Remove this line unless you know it is wanted.",
     )
 
@@ -340,6 +318,29 @@ def _quoted_in(said: str, notes: str) -> bool:
     return False
 
 
+def _flag_twice(lines: list[OrderLine]) -> list[OrderLine]:
+    """"Combiflam bees, combi paanch": the same item twice with different counts. Neither count is surely the one
+    meant (a correction? an addition?), so both lines wait for a look instead of going out green."""
+    counts: dict[str, list[int]] = {}
+    for ln in lines:
+        if ln.sku_id and ln.status != "unknown":
+            counts.setdefault(ln.sku_id, []).append(ln.qty)
+    # Twice with the same count ("Dolo das, haan Dolo das") is as unsure: a repeat for emphasis, or two lots?
+    twice = {k for k, v in counts.items() if len(v) > 1}
+    if not twice:
+        return lines
+    out: list[OrderLine] = []
+    for ln in lines:
+        if ln.sku_id in twice and ln.status == "matched":
+            said = " and ".join(str(q) for q in sorted(counts[ln.sku_id]))
+            ln = ln.model_copy(update={
+                "status": "uncertain", "confidence": min(ln.confidence, CONFIDENCE_THRESHOLD - 0.05),
+                "reason": f"{ln.brand} was asked for twice ({said}); check whether that is one count or both.",
+                "how": [*ln.how, "The same item came twice, so a person looks first."]})
+        out.append(ln)
+    return out
+
+
 def _flag_interpreted(lines: list[OrderLine], notes: str) -> list[OrderLine]:
     """A line the model's own notes say it had to interpret cannot stay green."""
     if not notes or not _INTERPRET_RE.search(notes):
@@ -358,11 +359,30 @@ def _flag_interpreted(lines: list[OrderLine], notes: str) -> list[OrderLine]:
     return out
 
 
-def _missing_line_warning(out: ModelOrderOut, line_count: int) -> str:
+def _names_a_product(catalogue: Catalogue | None, fragment: str) -> bool:
+    """An unplaced fragment that sounds like a medicine ("electral 15") is shown; it can't be a person's name."""
+    if catalogue is None:
+        return bool(re.search(r"\d", fragment)) and not re.search(r"(?i)\b(flat|room|house|sector|ward|bed|block)\b", fragment)
+    words = [w for w in re.findall(r"[a-z]+", to_latin(fragment).lower()) if len(w) >= 4]
+    for w in words:
+        ranked = catalogue.rank(w, limit=1)
+        if ranked and catalogue._names_a_brand(w, ranked[0]):
+            return True
+    return False
+
+
+def _missing_line_warning(out: ModelOrderOut, line_count: int, catalogue: Catalogue | None = None) -> str:
     """Words the model could not place, or more numbers in a typed/read text than lines found."""
     parts: list[str] = []
     if out.unplaced:
-        parts.append("Heard but not placed in any line: " + ", ".join(out.unplaced) + ".")
+        shown = [f for f in out.unplaced if safe_to_show(f) or _names_a_product(catalogue, f)]
+        hidden = len(out.unplaced) - len(shown)
+        if shown:
+            parts.append("Heard but not placed in any line: " + ", ".join(shown) + ".")
+        if hidden:
+            # A word we can't place may be a customer's name, so it is counted, never repeated here.
+            parts.append(f"{hidden} more {'part was' if hidden == 1 else 'parts were'} heard and not placed "
+                         "(not shown, in case it is a name).")
     elif out.language and len(_DIGITS_RE.findall(out.transcript)) > 2 * max(line_count, 1) + 1:
         parts.append("The text has more numbers than order lines; a line may be missing.")
     if parts:
@@ -370,16 +390,11 @@ def _missing_line_warning(out: ModelOrderOut, line_count: int) -> str:
     return " ".join(parts)
 
 
-def offline_media_guidance(gemini: GeminiClient, subject: str, sample: str) -> str:
-    reason = "Voice AI key not set" if not gemini.settings.gemini_api_key else "Voice AI is disabled in offline mode"
-    return f"{reason}. Type the {subject}, speak it in Chrome, or use {sample}."
-
-
 def _canned_order(gemini: GeminiClient, upload: Upload | None, hint: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The bundled answer for a demo sample (by inbox hint or content hash), if there is one."""
+    """The bundled answer for a demo sample (by inbox hint or media content), if there is one."""
     if hint is not None:
         return hint
-    return gemini.offline_samples.lookup(data=upload.data) if upload is not None else None
+    return gemini.offline_samples.lookup(upload.filename, upload.data) if upload is not None else None
 
 
 def _expected_lines(catalogue: Catalogue, canned: dict[str, Any]) -> list[OrderLine] | None:
@@ -448,6 +463,153 @@ def warm_in_background(gemini: GeminiClient, catalogue: Catalogue, chemist: dict
     return True
 
 
+_SYMPTOM_ONLY = re.compile(
+    r"\b(?:bukhar|bukhaar|fever|khansi|khaansi|cough|sardi|zukam|zukaam|cold|dast|loose\s+motions?|ulti|vomiting|"
+    r"dard|pain|headache|acidity|allergy|khujli|ki\s+dawai|ki\s+dawa|ki\s+goli|medicine\s+for)\b"
+    r"|बुखार|खांसी|सर्दी|ज़ुकाम|दस्त|दर्द|उल्टी|ताप|खोकला|सर्दी|की\s+दवा",
+    re.IGNORECASE,
+)
+SYMPTOM_NOTE = ("A symptom was named, not a medicine. Ask which medicine they want: EarlyRx never picks a medicine "
+                "for a symptom.")
+
+_NOISE = frozenset({"hello", "helo", "hallo", "mic", "check", "testing", "test", "one", "two", "three", "hey", "hi",
+                    "suno", "sunno", "haan", "nahi", "kya", "kaun", "kaise"})
+NOTHING_HEARD = "Nothing that sounds like a medicine was heard. Please say it again with the name and how many."
+
+
+def _without_noise(out: ModelOrderOut) -> ModelOrderOut:
+    """'um', 'hello hello mic check': no line. A line needs one word of 3+ letters that isn't a filler."""
+    def real(line: ModelOrderLine) -> bool:
+        words = re.findall(r"[a-z]+", line.raw_text.lower())
+        return any(len(w) >= 3 and w not in FILLERS and w not in _NOISE for w in words)
+    kept = [ln for ln in out.lines if real(ln)]
+    if len(kept) == len(out.lines):
+        return out
+    notes = out.notes if kept else f"{out.notes} {NOTHING_HEARD}".strip()
+    return out.model_copy(update={"lines": kept, "notes": notes})
+
+
+# Words said to someone else at the counter ("arre Sharma ji, baithiye ek minute"). A span with one of these, no unit
+# and no catalogue item is talk, not an order line. It is dropped without repeating the words, since it may hold a
+# customer's name.
+_CHATTER = frozenset({
+    "arre", "arey", "ji", "baithiye", "baitho", "bethiye", "betho", "ruko", "rukiye", "rukna", "minute",
+    "aaiye", "aao", "boliye", "sir", "madam", "aunty", "uncle", "beta", "didi", "bhabhi", "namaste", "chai",
+    "paani", "pani", "kaise", "baith", "jaiye", "dekhiye", "suniye",
+    "अरे", "जी", "बैठिए", "बैठिये", "बैठो", "रुको", "रुकिए", "मिनट", "आइए", "आइये", "चाय", "पानी", "नमस्ते", "सुनिए",
+})
+CHATTER_NOTE = "Talk to someone else at the counter was left out of the order."
+
+
+def _without_chatter(out: ModelOrderOut) -> ModelOrderOut:
+    def chatter(line: ModelOrderLine) -> bool:
+        if line.sku_id or line.unit:
+            return False
+        return any(w in _CHATTER for w in re.findall(r"[a-zऀ-ॿ]+", line.raw_text.lower()))
+    def talk(frag: str) -> bool:
+        return any(w in _CHATTER for w in re.findall(r"[a-zऀ-ॿ]+", frag.lower()))
+    kept = [ln for ln in out.lines if not chatter(ln)]
+    heard = [f for f in out.unplaced if not talk(f)]
+    if len(kept) == len(out.lines) and len(heard) == len(out.unplaced):
+        return out
+    notes = f"{out.notes} {CHATTER_NOTE}".strip()  # the "heard but not placed" note is built later from `heard`
+    return out.model_copy(update={"lines": kept, "unplaced": heard, "notes": notes})
+
+
+def _unplaced_as_lines(out: ModelOrderOut) -> ModelOrderOut:
+    """"Dolo 650 das patta aur Pantocid DSR teen strip": a name we don't stock, said with a count, becomes a line the
+    clerk can fix, instead of a note that is easy to miss. Fragments without a count or with only fillers stay notes."""
+    from .repeat import asks_for_more  # local import: repeat imports models only, but keep parsing's imports light
+
+    extra: list[ModelOrderLine] = []
+    left: list[str] = []
+    for frag in out.unplaced:
+        words_only = re.sub(r"[\d,]+", " ", frag)
+        if re.search(r"\d", frag) and re.search(r"[A-Za-z\u0900-\u097F]{3,}", frag) and asks_for_more(words_only):
+            found = rule_based_lines(frag.replace(",", " ")).lines
+            if found:
+                extra.extend(found)
+                continue
+        left.append(frag)
+    if not extra:
+        return out
+    return out.model_copy(update={"lines": [*out.lines, *extra], "unplaced": left})
+
+
+def offline_text_read(text: str, catalogue: Catalogue) -> ModelOrderOut:
+    """EarlyRx's own rules on typed or transcribed text, no AI call. The evals in tests/ run this same function."""
+    said = text
+    text = without_names(text, catalogue)
+    out = read_spoken_order(text, catalogue).model_copy(update={"transcript": said})
+    if not out.lines and _SYMPTOM_ONLY.search(text):
+        # "bukhar ki dawai chahiye": a symptom, not a medicine. Never pick a medicine for a symptom.
+        return ModelOrderOut(language=out.language, transcript=said, notes=SYMPTOM_NOTE)
+    if not out.lines and is_help(text):
+        # "hello, can you hear me?", "help", "what can you do": not an order. Say what to say instead of a red line.
+        return ModelOrderOut(language=out.language, transcript=said, notes=HELP_NOTE)
+    if not out.lines and out.struck_out:
+        # "Dolo das patta, sab cancel karo": everything said was taken back. Nothing to order, nothing to guess. Words
+        # left over ("..., remove five") never send the text to the plain reader, which knows no cancels and would
+        # bring the cancelled lines back; a name we don't stock said with a count still becomes a line.
+        rest = _without_chatter(_unplaced_as_lines(out))
+        return rest if rest.lines else rest.model_copy(update={"notes": f"{out.notes} The whole order was taken back."})
+    if not out.lines and out.not_available and not out.unplaced:
+        return out  # a stock-out report alone is not an order
+    if not out.lines:
+        # Nothing on the catalogue was named: keep the plain list reader so unknown items still reach the clerk.
+        plain = _without_chatter(_without_noise(rule_based_lines(text)))
+        return plain.model_copy(update={"transcript": said})
+    out = _without_chatter(_unplaced_as_lines(out))
+    if _QUESTION.search(text):
+        # "Dolo hai kya?", "Crocin ka rate kya hai?": a question about stock or price. Keep what was named, but nothing
+        # goes out green on a question.
+        held = [ln.model_copy(update={"confidence": min(ln.confidence, 0.4)}
+                              | ({"hold_reason": ln.hold_reason or QUESTION_REASON} if isinstance(ln, ReadLine) else {}))
+                for ln in out.lines]
+        out = out.model_copy(update={"lines": held, "notes": f"{out.notes} {QUESTION_NOTE}".strip()})
+    return out
+
+
+HELP_NOTE = ("Say the medicine and how many, like \u201cDolo 650 das patta, ORS paanch\u201d. Nothing is sent "
+             "before it is read back.")
+# Greetings, mic checks and questions about EarlyRx itself. Only a message made of these words and nothing else counts.
+_HELP_PHRASES = re.compile(
+    r"\b(?:hello+|helo|hallo|hi+|hey|namaste|namaskar|suno|suniye|ok|okay|mic|check|testing|test|"
+    r"can\s+you\s+hear\s+me|are\s+you\s+there|sun\s+rahe\s+ho|sunai\s+de\s+raha\s+hai|"
+    r"help|madad|what\s+can\s+you\s+do|what\s+do\s+you\s+do|how\s+(?:does\s+this|do\s+i|to)\s+(?:work|use)(?:\s+(?:it|this))?|"
+    r"kya\s+kya\s+kar\s+sakte\s+ho|kya\s+kar\s+sakte\s+ho|kya\s+karte\s+ho|kaise\s+use\s+kare|kaise\s+chalate\s+hai|"
+    r"kya\s+bolu|kya\s+bolna\s+hai|kay\s+karu\s+shakta|kasa\s+vaparu|one|two|three|ek|do|teen|please|plz|ji|haan)\b"
+    r"|नमस्ते|नमस्कार|हेलो|हैलो|हलो|सुनो|सुनिए|मदद|हेल्प|क्या\s+क्या\s+कर\s+सकते\s+हो|क्या\s+कर\s+सकते\s+हो|कैसे\s+इस्तेमाल\s+करें|"
+    r"क्या\s+बोलूं|काय\s+करू\s+शकता|कसे\s+वापरू|मदत",
+    re.IGNORECASE,
+)
+
+
+def is_help(text: str) -> bool:
+    """True when the whole message is a greeting, a mic check or a question about EarlyRx, with nothing else in it."""
+    if not _HELP_PHRASES.search(text):
+        return False
+    rest = _HELP_PHRASES.sub(" ", text)
+    return not re.search(r"[a-z0-9\u0900-\u097f]", rest, re.IGNORECASE)
+
+
+QUESTION_NOTE = "This sounds like a question about stock or price, not an order: check before sending."
+QUESTION_REASON = "A question about stock or price was heard, not a plain order: check before sending."
+_QUESTION = re.compile(
+    r"\b(?:hai\s+kya|hain\s+kya|milega\s+kya|milegi\s+kya|mil\s+jayega|available\s+hai|in\s+stock|stock\s+mein\s+hai|"
+    r"rate\s+kya|kya\s+rate|kitne\s+ka|kitne\s+ki|kitna\s+hai|price\s+kya|what\s+is\s+the\s+(?:price|rate)|"
+    r"do\s+you\s+have|aahe\s+ka|ahe\s+ka|milel\s+ka|kiti\s+la|"
+    # "Pan 40 nau patta ka rate batao", "bhav kya hai", "how much is it": asking the price, not ordering
+    r"(?:rate|bhav|bhaav|price|daam|dam|kimat|keemat)\s+bata\w*|(?:rate|bhav|bhaav|price|daam)\s+bol\w*|"
+    r"kya\s+(?:bhav|bhaav|daam|price)|(?:bhav|bhaav|daam)\s+kya|kitne\s+mein|kitne\s+me|how\s+much|"
+    r"rate\s+sanga|bhav\s+sanga|kiti\s+rupay\w*|kitn[ae]\s+lage\w*|kitn[ae]\s+padeg\w*|milega|milegi|milenge)\b"
+    r"|\?"
+    r"|है\s+क्या|मिलेगा\s+क्या|रेट\s+क्या|कितने\s+का|आहे\s+का|मिळेल\s+का"
+    r"|(?:रेट|भाव|दाम|कीमत|किंमत)\s+(?:बता|बोल|सांग)|(?:भाव|दाम)\s+क्या|कितने\s+में",
+    re.IGNORECASE,
+)
+
+
 _AUDIO_SUFFIXES = {".mp3", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".flac", ".webm"}
 
 
@@ -486,13 +648,11 @@ def parse_order(
         if canned is not None:
             out, model_name = coerce_order_output(canned), "offline-sample"
             canned_lines = _expected_lines(catalogue, canned)
-        elif text and text.strip():
-            out, model_name = read_spoken_order(text, catalogue), "offline-rules"
-            if not out.lines:
-                # Nothing on the catalogue was named: keep the plain list reader so unknown items still reach the clerk.
-                out = rule_based_lines(text)
+        elif text:
+            out, model_name = offline_text_read(text, catalogue), "offline-rules"
         else:
-            raise BadRequest(offline_media_guidance(gemini, "order", "a sample"))
+            out = ModelOrderOut(notes="Offline demo mode: this file is not one of the bundled samples, so it was not read.")
+            model_name = "offline-none"
         latency = int((time.perf_counter() - started) * 1000)
     else:
         canned = _canned_order(gemini, upload, expected_hint)
@@ -515,27 +675,16 @@ def parse_order(
         lines = canned_lines
     else:
         lines = _flag_interpreted(
-            [_struck_line(line) if _is_struck(line, out.struck_out)
-             else strength_and_form(catalogue, part_count(catalogue.validate_line(line), model_said(line)))
+            [_struck_line(line) if _is_struck(line, out.struck_out) else catalogue.validate_line(line)
              for line in out.lines], out.notes)
-        if not gemini.offline and upload is None and text and model_name != "offline-sample":
-            # Second reader: the offline rules read the same words; any disagreement is asked, never guessed.
-            try:
-                rule_lines, rule_said = rules_reading(catalogue, text)
-                lines = second_reader(catalogue, lines, rule_lines, rule_said)
-            except Exception as exc:  # the check is extra safety; it must never break a live reading
-                log.warning("second reader skipped (%s)", type(exc).__name__)
-        warning = _missing_line_warning(out, len(lines))
+        lines = _flag_twice(lines)
+        warning = _missing_line_warning(out, len(lines), catalogue)
         if warning:
             out = out.model_copy(update={"notes": f"{out.notes} {warning}".strip()})
-    language = out.language if out.language in {"hi", "mr", "en"} else chemist.get("language", "hi")
-    if text and re.search(r"[ऀ-ॿ]", text) and spoken_language(text) == "mr":
-        language = "mr"  # Marathi words in Devanagari are a sure sign; read back in Marathi whatever the model said
     return ParsedOrder(
         message_id=message_id,
         chemist_id=chemist["chemist_id"],
-        language=language,
-        readback=read_back(lines, language, catalogue),
+        language=out.language if out.language in {"hi", "mr", "en"} else chemist.get("language", "hi"),
         transcript=out.transcript,
         lines=lines,
         not_available=out.not_available,
@@ -559,35 +708,97 @@ _ASHA_KEYWORDS: dict[str, tuple[str, ...]] = {
     "referred": ("refer", "रेफर"),
     "households_visited": ("ghar", "घर", "household", "houses", "families"),
 }
-_WATER_WORDS = ("gande pani", "गंदा पानी", "dirty water", "smelly water", "pani ki problem", "पाणी", "sewage", "pipeline")
+_WATER_WORDS = ("gande pani", "गंदा पानी", "dirty water", "smelly water", "pani ki problem", "पाणी", "sewage", "pipeline",
+                "water problem yes")
 
 
 _VAGUE_WORDS = ("kuch", "kai", "lagbhag", "bahut", "zyada", "jyada", "thode", "kahi", "kaahi", "a few", "several",
                 "many", "some", "about", "around", "कुछ", "लगभग", "बहुत", "काही", "बरेच")
 
 
+# Word roots for each count, in Latin letters: Devanagari is transliterated first, so "बुखार" reads as "bukhar".
+_ASHA_ROOTS: dict[str, tuple[str, ...]] = {
+    "households_visited": ("ghar", "household", "house", "home", "famil", "parivar"),
+    "fever": ("bukhar", "bukhaar", "fever", "taap"),
+    "diarrhoea": ("dast", "julab", "diarr", "loosemotion"),
+    "cough": ("khansi", "khaansi", "khokla", "cough"),
+    "breathing": ("saans", "breath"),
+    "rash": ("daane", "rash", "khujli"),
+    "children_affected": ("bacch", "bachch", "bachh", "child", "kids", "mule", "mula"),
+    "referred": ("refer", "refar"),
+}
+_ASHA_EXACT = {"sans": "breathing", "dane": "rash", "tap": "fever", "kid": "children_affected"}
+_HOUSE_GAP = {"mein", "men", "me", "mai", "mae", "in", "with", "madhe", "madhye", "of"}
+_CLAUSE = re.compile(r"[,.;:।\n]+|\s(?:aur|and|or|tatha|ani)\s")
+_DUAL = re.compile(r"(?<![\wऀ-ॿ])(do|don|दो|दोन)(?=\s+[\wऀ-ॿ])", re.IGNORECASE)
+
+
+def _asha_field(token: str) -> str | None:
+    if token in _ASHA_EXACT:
+        return _ASHA_EXACT[token]
+    for name, roots in _ASHA_ROOTS.items():
+        if any(token.startswith(r) for r in roots):
+            return name
+    return None
+
+
 def rule_based_asha(text: str) -> AshaStructured:
-    """Offline reader for a typed ASHA note: finds a number next to each symptom word. A symptom named with a vague
-    word instead of a number ("kuch bukhar") is marked unsure rather than read as 0."""
-    lowered = text.lower()
+    """Offline reader for a typed ASHA note, in Hindi, Marathi or English, in Latin letters or Devanagari, with digits
+    or number words. Each number goes to the count word next to it ("30 ghar, 8 mein bukhar", "fever 6"). A symptom
+    named with a vague word instead of a number ("kuch bukhar") is marked unsure rather than read as 0, and so is a
+    count that can't be right ("30 ghar, 40 mein dast": more houses with it than were visited)."""
+    def dual(m: re.Match[str]) -> str:  # "do bacche": 2 children; "do" alone is left as it was
+        after = text[m.end():].split()
+        return "2" if after and _asha_field(to_latin(after[0]).lower()) else m.group(0)
+
+    plain = words_to_digits(_DUAL.sub(dual, text))
+    latin = to_latin(plain).lower()
+    latin = re.sub(r"loose\s+motions?", "loosemotion", latin)
     values: dict[str, int] = {}
     unsure: list[str] = []
-    vague = "|".join(re.escape(w) for w in _VAGUE_WORDS)
-    for field_name, words in _ASHA_KEYWORDS.items():
-        for word in words:
-            m = re.search(rf"(\d+)\s*(?:\w+\s){{0,2}}{re.escape(word)}|{re.escape(word)}\s*(?:\w+\s){{0,2}}?(\d+)", lowered)
-            if m:
-                values[field_name] = int(m.group(1) or m.group(2))
-                break
-            if re.search(rf"(?<!\w)(?:{vague})\s+(?:\w+\s){{0,1}}{re.escape(word)}|{re.escape(word)}\s+(?:\w+\s){{0,1}}(?:{vague})\b",
-                         lowered):
-                unsure.append(field_name)
-                break
+    gaps: dict[str, set[str]] = {}
+
+    for clause in _CLAUSE.split(f" {latin} "):
+        toks = re.findall(r"\d+|[a-z']+", clause)
+        fields = [(i, f) for i, t in enumerate(toks) if (f := _asha_field(t))]
+        nums = [i for i, t in enumerate(toks) if t.isdigit()]
+        if not fields or not nums:
+            continue
+        backward = fields[0][0] < nums[0]  # "bukhar 8, dast 3": the word comes first, the number after it
+        used: set[int] = set()
+        for i in nums:
+            n = int(toks[i])
+            order = range(i - 1, max(i - 3, -1), -1) if backward else range(i + 1, min(i + 4, len(toks)))
+            for j in order:
+                if toks[j].isdigit():
+                    break
+                f = _asha_field(toks[j])
+                if f and j not in used:
+                    used.add(j)
+                    if f not in values:
+                        values[f] = n
+                        gaps[f] = set(toks[min(i, j) + 1:max(i, j)])
+                    break
+
+    vague = {w for w in (*_VAGUE_WORDS, "kuchh", "kahi", "kaahi", "lagbhag", "few") if " " not in w}
+    toks = re.findall(r"[a-z']+|\d+", latin)
+    for k, t in enumerate(toks):
+        f = _asha_field(t)
+        if f and f not in values and f not in unsure and any(w in vague for w in toks[max(k - 2, 0):k + 3]):
+            unsure.append(f)
+    homes = values.get("households_visited", 0)
+    for f in ("fever", "diarrhoea", "cough", "breathing", "rash"):
+        if homes and values.get(f, 0) > homes and gaps.get(f, set()) & _HOUSE_GAP:
+            unsure.append(f)  # "40 mein dast" out of 30 houses: more houses than she went to
+    lang = "hi" if re.search(r"[ऀ-ॿ]", text) else "en" if re.search(r"\b(visited|houses?|households?|fever|cough|children)\b",
+                                                                  text, re.IGNORECASE) else "hi"
+    found = bool(values) or bool(unsure)
     report = AshaStructured(
-        language="en",
+        language=lang,
         transcript=text,
-        water_issue_reported=any(w in lowered for w in _WATER_WORDS),
-        notes="",
+        water_issue_reported=any(w in text.lower() or w in latin for w in _WATER_WORDS),
+        notes="Read without AI from what you typed. Check each number once before you confirm." if found
+        else "No counts were found in this report. Say how many houses and how many people had each symptom.",
         unsure=unsure,  # type: ignore[arg-type]
         **values,
     )
@@ -596,20 +807,8 @@ def rule_based_asha(text: str) -> AshaStructured:
 
 def with_count_checks(report: AshaStructured) -> AshaStructured:
     """Add counts that do not add up to `unsure`: symptoms reported but no households, or more children or referrals
-    than people with symptoms. These are the numbers the 25-household confirmation rule leans on.
-
-    A count larger than one round can hold ("99999999 ghar") is capped and marked unsure, so a slip of the tongue or
-    a misread number is checked on the confirm screen and cannot swing an alert on its own."""
+    than people with symptoms. These are the numbers the 25-household confirmation rule leans on."""
     unsure = list(report.unsure)
-    capped: dict[str, int] = {}
-    for name in ("households_visited", "fever", "diarrhoea", "cough", "breathing", "rash", "children_affected",
-                 "referred"):
-        cap = MAX_ASHA_HOUSEHOLDS if name == "households_visited" else MAX_ASHA_CASES
-        if getattr(report, name) > cap:
-            capped[name] = cap
-            unsure.append(name)
-    if capped:
-        report = report.model_copy(update=capped)
     sick = max(report.fever, report.diarrhoea, report.cough, report.breathing, report.rash)
     if report.households_visited == 0 and sick > 0:
         unsure.append("households_visited")
@@ -643,14 +842,14 @@ def parse_asha_report(
         raise BadRequest("Record or upload a voice note, or type the report.")
     _check_text(gemini, text)
     started = time.perf_counter()
-    canned = gemini.offline_samples.lookup(data=upload.data, stem_prefix="asha_") if upload else None
+    canned = gemini.offline_samples.lookup(upload.filename, upload.data) if upload else None
     if gemini.offline:
         elapsed = int((time.perf_counter() - started) * 1000)
         if canned is not None:
             return ParsedAsha(AshaStructured.model_validate(canned), "offline-sample", elapsed)
-        if text and text.strip():
+        if text:
             return ParsedAsha(rule_based_asha(text), "offline-rules", elapsed)
-        raise BadRequest(offline_media_guidance(gemini, "report", "a bundled ASHA recording"))
+        raise BadRequest("Offline demo mode can only read the bundled sample recordings or typed text.")
 
     media: list[Media] = []
     if upload is not None:

@@ -8,6 +8,12 @@ export function clampQty(n: number): number {
   return Math.min(MAX_QTY, Math.max(0, Math.round(n)));
 }
 
+/** A count typed into a quantity box, read whole: "-5" is nothing, "1.5" rounds, letters and "1e3" are nothing. */
+export function typedQty(text: string): number {
+  const t = text.trim();
+  return /^\d+(\.\d+)?$/.test(t) ? clampQty(Number(t)) : 0;
+}
+
 /**
  * How many of `qty` units were ordered because EarlyRx pointed at an alert. The chemist's own usual amount is filled
  * first: cutting a line cuts the extra first, and anything above the suggestion is the chemist's own demand.
@@ -32,7 +38,7 @@ export function dueLabel(line: Pick<ReorderLine, "days_left" | "base_qty">): { e
   if (line.base_qty === 0) return { en: "Rising nearby", hi: "आसपास बढ़ रहा है" };
   const d = line.days_left;
   if (d < 0) return { en: d === -1 ? "Ran out yesterday" : `Ran out ${-d} days ago`, hi: "ख़त्म हो गया" };
-  if (d === 0) return { en: "Runs out today", hi: "आज ख़त्म" };
-  if (d === 1) return { en: "Runs out tomorrow", hi: "कल ख़त्म" };
+  if (d === 0) return { en: "Runs out today", hi: "आज ख़त्म होगा" };
+  if (d === 1) return { en: "Runs out tomorrow", hi: "कल ख़त्म होगा" };
   return { en: `Runs out in ${d} days`, hi: `${d} दिन में ख़त्म` };
 }

@@ -1,7 +1,8 @@
 import { Ban, Check, MessageCircleQuestion, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { confidenceWord, cx, pct } from "../../lib/format";
 import {
+  clerkQuantity,
   isEdited,
   productChanged,
   qtyChanged,
@@ -13,9 +14,9 @@ import {
 import { useMediaQuery } from "../../lib/hooks";
 import type { CatalogueItem } from "../../types";
 import { EditedTag, LineStatusBadge } from "../ui/Badge";
+import { FollowUpLineTag } from "./FollowUpNote";
 import { Button } from "../ui/Button";
 import { ProductPicker } from "./ProductPicker";
-import { FollowUpLineTag } from "./FollowUpNote";
 
 interface Handlers {
   catalogue: CatalogueItem[];
@@ -30,15 +31,26 @@ function toneClass(row: EditableLine): string {
     : "bg-confUncBg/70";
 }
 
-function QtyInput({ row, readOnly, onUpdate }: { row: EditableLine } & Pick<Handlers, "readOnly" | "onUpdate">) {
+/** True when the text in the quantity box already stands for this quantity (an empty or invalid box stands for 0). */
+export function qtyTextShows(text: string, qty: number): boolean {
+  const n = Math.floor(Number(text));
+  return (Number.isFinite(n) && n > 0 ? n : 0) === qty;
+}
+
+function QtyInput({ row, readOnly, onUpdate, compact = false }: { row: EditableLine; compact?: boolean } & Pick<Handlers, "readOnly" | "onUpdate">) {
   const [text, setText] = useState(String(row.line.qty));
+  // A quantity changed elsewhere ("line 2 ko 10 karo", undo) must show here; what is being typed is left alone.
+  const qty = row.line.qty;
+  useEffect(() => {
+    setText((t) => (qtyTextShows(t, qty) ? t : String(qty)));
+  }, [qty]);
   const invalid = row.line.qty < 1;
   const id = `qty-${row.key}`;
   const changed = qtyChanged(row);
 
   return (
     <div className="space-y-1">
-      <div className="relative flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <label htmlFor={id} className="sr-only">
           Quantity for {row.line.raw_text}
         </label>
@@ -47,25 +59,37 @@ function QtyInput({ row, readOnly, onUpdate }: { row: EditableLine } & Pick<Hand
           type="number"
           inputMode="numeric"
           min={1}
-          value={text}
+          max={10000}
+          value={clerkQuantity(text) === row.line.qty ? text : String(row.line.qty)}
           disabled={readOnly}
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? `${id}-err` : undefined}
           onChange={(e) => {
             setText(e.target.value);
-            const n = Math.floor(Number(e.target.value));
-            onUpdate(row.key, (l) => ({ ...l, line: { ...l.line, qty: Number.isFinite(n) && n > 0 ? n : 0 } }));
+            const qty = clerkQuantity(e.target.value);
+            onUpdate(row.key, (l) => ({ ...l, line: { ...l.line, qty } }));
           }}
-          className="input mono w-20 text-right text-lg disabled:opacity-80"
+          className={cx("input mono text-right text-lg disabled:opacity-80", compact ? "w-[3.75rem] px-1.5" : "w-20")}
         />
-        {row.line.unit && <span className="text-sm text-muted">{row.line.unit}</span>}
+        {compact ? (
+          <span className="flex min-w-[2.25rem] flex-col leading-tight">
+            {row.line.unit && <span className="text-sm text-muted">{row.line.unit}</span>}
+            {changed && row.ai && (
+              <span className="mono text-xs text-muted">
+                <span className="sr-only">edited by you, </span>was {row.ai.qty}
+              </span>
+            )}
+          </span>
+        ) : (
+          row.line.unit && <span className="text-sm text-muted">{row.line.unit}</span>
+        )}
       </div>
       {invalid && (
         <p id={`${id}-err`} className="text-sm text-alert">
-          Enter 1 or more
+          Enter a whole number from 1 to 10,000
         </p>
       )}
-      {changed && row.ai && (
+      {!compact && changed && row.ai && (
         <p className="mono text-xs text-muted">
           <span className="sr-only">edited by you, </span>was {row.ai.qty}
         </p>
@@ -130,7 +154,7 @@ function ProductCell({
       {hasSku ? (
         <div>
           <p className="m-0 font-semibold" data-first-control>
-            {l.brand} {l.strength && !l.brand?.includes(l.strength.replace(/\s*mg$/i, "")) ? `${l.strength} ` : ""}{l.form}
+            {l.brand} {l.strength} {l.form}
           </p>
           <p className="m-0 text-sm text-muted">
             {item?.pack ? `${item.pack}` : ""}
@@ -221,6 +245,136 @@ function ActionsCell({ row, readOnly, onUpdate }: { row: EditableLine } & Pick<H
   );
 }
 
+/** Wide rows: what was matched and what they said on two lines, with any doubt spelled out underneath. */
+function CompactProduct({
+  row,
+  lang,
+  picking,
+  setPicking,
+  catalogue,
+  readOnly,
+  onUpdate,
+}: { row: EditableLine; lang: string; picking: boolean; setPicking: (b: boolean) => void } & Handlers) {
+  const l = row.line;
+  const flagged = needsCheck(row);
+  const hasSku = Boolean(l.sku_id);
+  const item = catalogue.find((c) => c.sku_id === l.sku_id);
+  const answer = row.ai?.chemist_answer;
+  const packLine = [item?.pack, l.molecule].filter(Boolean).join(" · ");
+
+  const apply = (picked: CatalogueItem): void => {
+    onUpdate(row.key, (cur) => ({
+      ...cur,
+      line: { ...lineFromCatalogue(picked, cur.line.qty, cur.line.raw_text), alternatives: cur.line.alternatives },
+      resolution: cur.ai && cur.ai.sku_id === picked.sku_id && cur.ai.status !== "unknown" ? "confirmed" : "changed",
+    }));
+    setPicking(false);
+  };
+
+  return (
+    <div className="space-y-0.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        {hasSku ? (
+          <p className="m-0 font-semibold leading-5" data-first-control>
+            {l.brand} {l.strength} {l.form}
+          </p>
+        ) : (
+          <p className="m-0 font-semibold leading-5 text-confUnk">No match in your catalogue</p>
+        )}
+        <StatusCell row={row} />
+        <AddedTag row={row} />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 text-sm leading-5 text-muted">
+        <span lang={lang} className="font-medium italic before:content-['“'] after:content-['”']">{l.raw_text}</span>
+        {hasSku && packLine && <span>{packLine}</span>}
+        <ConfidenceCell row={row} />
+      </div>
+      {answer && (
+        <p className="m-0 flex items-start gap-1 text-xs text-accentText" data-testid="chemist-confirmed">
+          <MessageCircleQuestion size={14} aria-hidden="true" className="mt-px shrink-0" />
+          <span>
+            Chemist confirmed by voice: <span lang={lang}>“{answer}”</span>
+          </span>
+        </p>
+      )}
+      <FollowUpLineTag line={row.ai} />
+      {flagged && <p className="m-0 text-sm text-text">{uncertaintyReason(l)}</p>}
+      {!flagged && l.learned && l.reason && <p className="m-0 text-sm text-muted">{l.reason}</p>}
+      {productChanged(row) && (
+        <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
+          <EditedTag />
+          <span className="text-muted line-through">
+            AI read: {row.ai?.brand ? `${row.ai.brand} ${row.ai.strength ?? ""}`.trim() : "nothing found"}
+          </span>
+        </p>
+      )}
+      {!readOnly && picking && (
+        <div className="relative pt-1">
+          <ProductPicker
+            catalogue={catalogue}
+            alternatives={l.alternatives}
+            onPick={apply}
+            onClose={() => setPicking(false)}
+            onMarkNotAvailable={() => {
+              onUpdate(row.key, (cur) => ({ ...cur, resolution: "not_available" }));
+              setPicking(false);
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SEG = "inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 px-2 text-[0.8125rem] font-semibold first:rounded-l-md last:rounded-r-md min-[1440px]:px-2.5 min-[1440px]:text-sm";
+const SEG_PLAIN = "text-text hover:bg-sunken hover:text-accentText";
+const SEG_PRIMARY = "bg-accent text-accentFg hover:brightness-[1.15]";
+
+/** Wide rows: every action for the line as one joined group, so the row stays one band tall. */
+function CompactActions({
+  row,
+  readOnly,
+  onUpdate,
+  picking,
+  onPick,
+}: { row: EditableLine; picking: boolean; onPick: () => void } & Pick<Handlers, "readOnly" | "onUpdate">) {
+  if (readOnly) return null;
+  const hasSku = Boolean(row.line.sku_id);
+  const canConfirm = needsCheck(row) && row.ai?.status === "uncertain" && hasSku;
+  const label = row.line.raw_text;
+  return (
+    <div role="group" aria-label={`Actions for ${label}`} className="inline-flex divide-x divide-borderStrong rounded-md border border-borderStrong bg-surface">
+      {canConfirm && (
+        <button type="button" className={cx(SEG, SEG_PRIMARY)} aria-label={`Confirm match for ${label}`} onClick={() => onUpdate(row.key, (l) => ({ ...l, resolution: "confirmed" }))}>
+          <Check size={14} aria-hidden="true" />
+          Confirm
+        </button>
+      )}
+      {!picking && (
+        <button
+          type="button"
+          className={cx(SEG, hasSku ? SEG_PLAIN : SEG_PRIMARY)}
+          aria-label={`${hasSku ? "Change product" : "Pick product"} for ${label}`}
+          data-first-control={hasSku ? undefined : true}
+          onClick={onPick}
+        >
+          <Pencil size={14} aria-hidden="true" className="hidden min-[1440px]:block" />
+          {hasSku ? "Change" : "Pick product"}
+        </button>
+      )}
+      {/* Below 1440 px the pane is too narrow for three worded buttons: these two show their icon, the name stays for screen readers. */}
+      <button type="button" className={cx(SEG, SEG_PLAIN)} title="Not available" aria-label={`Mark not available: ${label}`} onClick={() => onUpdate(row.key, (l) => ({ ...l, resolution: "not_available" }))}>
+        <Ban size={16} aria-hidden="true" />
+        <span className="sr-only min-[1440px]:not-sr-only">Not available</span>
+      </button>
+      <button type="button" className={cx(SEG, SEG_PLAIN)} title="Remove" aria-label={`Remove line: ${label}`} onClick={() => onUpdate(row.key, (l) => ({ ...l, resolution: "removed" }))}>
+        <Trash2 size={16} aria-hidden="true" />
+        <span className="sr-only min-[1440px]:not-sr-only">Remove</span>
+      </button>
+    </div>
+  );
+}
+
 function AddedTag({ row }: { row: EditableLine }) {
   return isEdited(row) && row.ai === null ? <EditedTag /> : null;
 }
@@ -251,7 +405,8 @@ interface OrderLinesProps extends Handlers {
 }
 
 export function OrderLines({ lines, lang, ...handlers }: OrderLinesProps) {
-  const wide = useMediaQuery("(min-width: 1024px)");
+  // One-band rows need about 640 px of pane; below that the stacked cards read better than a squeezed table.
+  const wide = useMediaQuery("(min-width: 1280px)");
   const [picking, setPicking] = useState<string | null>(null);
   const visible = lines.filter((l) => l.resolution !== "removed" && l.resolution !== "not_available");
 
@@ -297,15 +452,14 @@ export function OrderLines({ lines, lang, ...handlers }: OrderLinesProps) {
     );
   }
 
-  // A register: one ruled row per line, the stamp says where it stands, the actions sit at the row's end.
-  const cols = "grid-cols-[2.25rem_minmax(8rem,0.75fr)_minmax(13rem,1.5fr)_8.5rem_minmax(8.5rem,auto)]";
+  // A register: one ruled row per line. Text sits on two lines at the left; the quantity and the actions share one band at the right.
+  const cols = "grid-cols-[2rem_minmax(0,1fr)_auto_auto]";
   return (
     <div role="table" aria-label="Order lines read from the message" className="rounded-lg border border-border bg-surface">
       <div role="rowgroup">
-        <div role="row" className={cx("grid gap-x-4 border-b border-border px-4 py-2", cols)}>
+        <div role="row" className={cx("grid items-center gap-x-2 border-b border-border px-3 py-1", cols)}>
           <span role="columnheader" className="label-xs">#</span>
-          <span role="columnheader" className="label-xs">They said</span>
-          <span role="columnheader" className="label-xs">Matched product</span>
+          <span role="columnheader" className="label-xs">Matched product · they said</span>
           <span role="columnheader" className="label-xs">Qty</span>
           <span role="columnheader" className="label-xs"><span className="sr-only">Actions</span></span>
         </div>
@@ -316,25 +470,17 @@ export function OrderLines({ lines, lang, ...handlers }: OrderLinesProps) {
             role="row"
             key={row.key}
             data-line-status={needsCheck(row) ? row.ai?.status : "ok"}
-            className={cx("grid items-start gap-x-4 border-b border-border px-4 py-3.5 last:border-b-0", cols, toneClass(row))}
+            className={cx("grid items-center gap-x-2 border-b border-border px-3 py-2 last:border-b-0", cols, toneClass(row))}
           >
-            <span role="cell" className="pt-0.5"><LineNo n={i + 1} /></span>
-            <span role="cell" className="min-w-0">
-              <RawText row={row} lang={lang} />
-            </span>
-            <span role="rowheader" className="min-w-0 space-y-2">
-              <span className="flex flex-wrap items-center gap-2">
-                <StatusCell row={row} />
-                <ConfidenceCell row={row} />
-                <AddedTag row={row} />
-              </span>
-              <ProductCell {...productProps(row)} />
+            <span role="cell"><LineNo n={i + 1} /></span>
+            <span role="rowheader" className="min-w-0 text-left font-normal">
+              <CompactProduct {...productProps(row)} lang={lang} />
             </span>
             <span role="cell">
-              <QtyInput row={row} readOnly={handlers.readOnly} onUpdate={handlers.onUpdate} />
+              <QtyInput row={row} readOnly={handlers.readOnly} onUpdate={handlers.onUpdate} compact />
             </span>
             <span role="cell" className="flex justify-end">
-              <ActionsCell row={row} readOnly={handlers.readOnly} onUpdate={handlers.onUpdate} />
+              <CompactActions row={row} readOnly={handlers.readOnly} onUpdate={handlers.onUpdate} picking={picking === row.key} onPick={() => setPicking(row.key)} />
             </span>
           </div>
         ))}

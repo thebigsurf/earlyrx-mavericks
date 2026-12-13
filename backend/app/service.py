@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import threading
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
@@ -22,6 +23,7 @@ from . import refill as rf
 from .catalogue import Catalogue
 from .config import MANUAL_MIN_PER_10_LINES, REVIEW_MIN_PER_10_LINES, Settings
 from .errors import AppError, BadRequest, Conflict, NotFound
+from .explain import explain_order
 from .expiry import deliveries, rejected_sentence, shelf_report
 from .extended import ExtendedData, nearest_pin_factory
 from .fieldnote import FieldNote, FieldNoteRequest, SavedFieldNote, read_note
@@ -63,21 +65,25 @@ from .models import (
     VisitItem,
 )
 from .parsing import (
-    SUFFIX_BY_MIME,
+    ParsedAsha,
     Upload,
     detect_mime,
-    offline_media_guidance,
     parse_asha_report,
     parse_order,
     with_count_checks,
 )
 from .reorder import order_text
+from .repeat import asks_for_more, last_order, leave_out_as_cancels, merge, no_last_order, repeat_lines, split_repeat
 from .reorder import suggest as suggest_reorder
 from .signal import SignalService, report_delta
 from .split import HOME, load_accounts, plan_split
+from .spoken import to_latin
 from .store import Reference, Store, new_id, utc_now
 from .swap import load_jan_aushadhi, plan_swaps, salt_line, same_salt, shop_stocked
-from .talkback import Clarification, apply_clarifications
+from .talkback import (
+    SLIP_HOLD, Clarification, HeardLine, apply_clarifications, held_line, hold_as_sent, hold_unheard, sku_name,
+)
+from .usage import IST
 
 NOTES_MAX = 300
 _F = TypeVar("_F", bound=Callable[..., Any])
@@ -89,6 +95,15 @@ def serial(fn: _F) -> _F:
     @wraps(fn)
     def run(self: Services, *a: Any, **kw: Any) -> Any:
         with self._write_lock:
+            return fn(self, *a, **kw)
+    return run  # type: ignore[return-value]
+
+
+def batched(fn: _F) -> _F:
+    """One local commit for the record and its audit. Never hold this lock across model calls or signal refreshes."""
+    @wraps(fn)
+    def run(self: Services, *a: Any, **kw: Any) -> Any:
+        with self.store.batch():
             return fn(self, *a, **kw)
     return run  # type: ignore[return-value]
 
@@ -117,6 +132,16 @@ class Services:
             return None
         return next((m for m in self.all_messages() if m.get("id") == message_id), None)
 
+    def _order_message(self, message_id: str | None, chemist_id: str | None) -> dict[str, Any] | None:
+        if message_id is None:
+            return None
+        item = self.find_message(message_id)
+        if item is None:
+            raise NotFound("Inbox message", message_id)
+        if chemist_id and chemist_id != item.get("chemist_id"):
+            raise BadRequest("This message belongs to a different chemist.")
+        return item
+
     def message_media_path(self, message: dict[str, Any]) -> Path | None:
         """Resolve a message's media file: a bundled sample under data/, or an upload under .state/media."""
         media = message.get("media")
@@ -128,20 +153,49 @@ class Services:
             return candidate if candidate.is_file() and root in candidate.parents else None
         return self.ref.resolve_data_path(media)
 
+    def _sent_before(self, chemist_id: str, send_key: str | None, digest: str) -> dict[str, Any] | None:
+        if not send_key:
+            return None
+        prior = next((m for m in self.store.list_messages()
+                      if m.get("send_key") == send_key and m.get("chemist_id") == chemist_id), None)
+        if prior and prior.get("send_digest", digest) != digest:
+            raise Conflict("That send key belongs to a different order. Start a new send.")
+        return prior
+
+    def _same_receipt(self, chemist: dict[str, Any], old: dict[str, Any]) -> dict[str, Any]:
+        self.store.add_audit(chemist.get("owner_first_name") or chemist["chemist_id"], "send_retried", old["id"],
+                             f"{chemist['shop_name']} sent the same order again; it was kept once.",
+                             detail={"chemist_id": chemist["chemist_id"]})
+        return {"message_id": old["id"], "status": "already_sent", "receipt": old.get("receipt") or []}
+
     def send_from_chemist(self, chemist_id: str, upload: Upload | None, text: str | None,
-                          clarifications: list[Clarification] | None = None) -> dict[str, Any]:
-        """A chemist sends an order (voice note, photo or text). It lands in the distributor inbox as a new message."""
+                          clarifications: list[Clarification] | None = None, send_key: str | None = None,
+                          heard: list[HeardLine] | None = None) -> dict[str, Any]:
+        """A chemist sends an order (voice note, photo or text). It lands in the distributor inbox as a new message.
+
+        `send_key` makes a retry safe: the phone sends the same key again when the answer to the first try was lost, and
+        gets the first receipt back instead of a second order. `heard` is the read-back the chemist confirmed; only that
+        can be billed, so the distributor's read holds anything outside it."""
         chemist = self.ref.chemist(chemist_id)
         if chemist is None:
             raise NotFound("Chemist", chemist_id)
         text = (text or "").strip() or None
         if upload is None and not text:
             raise BadRequest("Send a voice note, a photo of the list, or some text.")
+        if text and len(text) > self.settings.max_text_chars:
+            raise BadRequest("This order is too long. Please split it into shorter messages.", code="too_long")
+        digest = ""
+        if send_key:
+            payload = [text, [c.model_dump() for c in clarifications or []], [h.model_dump() for h in heard or []],
+                       hashlib.sha256(upload.data).hexdigest() if upload else None]
+            digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+        old = self._sent_before(chemist_id, send_key, digest)
+        if old is not None:
+            return self._same_receipt(chemist, old)
         message_id = new_id("msg")
-        result = {"message_id": message_id, "status": "new"}
         msg: dict[str, Any] = {
             "id": message_id, "chemist_id": chemist_id,
-            "received_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "received_at": datetime.now().astimezone().isoformat(),
             "type": "text", "text": text, "media": None, "expected": None, "source": "chemist_send",
         }
         if clarifications:
@@ -150,18 +204,68 @@ class Services:
                                      if c.sku_id is None or self.catalogue.get(c.sku_id) is not None]
         if upload is not None:
             mime = detect_mime(upload, ("audio", "image"))  # raises 400 for junk, before anything is stored
-            if self.gemini.offline and not text and self.gemini.offline_samples.lookup(data=upload.data) is None:
-                result["warning"] = offline_media_guidance(self.gemini, "order", "a sample")
-            filename = f"{message_id}{SUFFIX_BY_MIME[mime]}"  # from the checked type, never the sender's filename
+            suffix = Path(upload.filename or "").suffix.lower() or (".ogg" if mime.startswith("audio") else ".jpg")
+            if not re.fullmatch(r"\.[a-z0-9]{1,5}", suffix):
+                suffix = ".bin"
+            filename = f"{message_id}{suffix}"
             self.media_dir.mkdir(parents=True, exist_ok=True)
             (self.media_dir / filename).write_bytes(upload.data)
             msg.update(type="voice" if mime.startswith("audio/") else "photo", media=f"uploads/{filename}",
                        media_file=filename, media_url=f"/api/media/{message_id}", mime_type=mime)
-        self.store.add_message(msg)
-        self.store.add_audit(chemist.get("owner_first_name") or chemist_id, "message_received", message_id,
-                             f"{chemist['shop_name']} sent a {msg['type']} order through the app.",
-                             detail={"chemist_id": chemist_id, "type": msg["type"]})
-        return result
+        if upload is None and text:
+            if split_repeat(text)[0]:
+                # Freeze the prior order now. An inbox read later must not repeat itself or a newer send.
+                prior = self._last_order(chemist_id)
+                msg["repeat_base"] = {"day": prior[0], "lines": [{"sku_id": s, "qty": q} for s, q in prior[1]]} if prior else {}
+            if heard:
+                if len(heard) > 60 or any(self.catalogue.get(h.sku_id) is None for h in heard):
+                    raise BadRequest("The read-back must have at most 60 lines, each with a catalogue item.")
+                sent = [h.model_dump() for h in heard]
+                msg["heard_lines"] = sent
+            else:
+                sent = self._lines_as_sent(chemist, text, clarifications or [], msg.get("repeat_base"))
+            if sent:
+                msg["sent_lines"] = sent
+                msg["receipt"] = [{"sku_id": ln["sku_id"], "name": sku_name(self.catalogue, ln["sku_id"]), "qty": ln["qty"]}
+                                  for ln in sent]
+        if send_key:
+            msg["send_key"] = send_key
+            msg["send_digest"] = digest
+        saved = False
+        try:
+            with self._write_lock, self.store.batch():
+                old = self._sent_before(chemist_id, send_key, digest)
+                if old is not None:
+                    return self._same_receipt(chemist, old)
+                self.store.add_message(msg)
+                self.store.add_audit(chemist.get("owner_first_name") or chemist_id, "message_received", message_id,
+                                     f"{chemist['shop_name']} sent a {msg['type']} order through the app.",
+                                     detail={"chemist_id": chemist_id, "type": msg["type"]})
+            saved = True
+        finally:
+            if not saved and msg.get("media_file"):
+                (self.media_dir / msg["media_file"]).unlink(missing_ok=True)
+        return {"message_id": message_id, "status": "new", "receipt": msg.get("receipt") or []}
+
+    def _lines_as_sent(self, chemist: dict[str, Any], text: str,
+                       clarifications: list[Clarification], repeat_base: dict[str, Any] | None) -> list[dict[str, Any]]:
+        """The items a phone send carried, so "same as last time" right after it repeats this send, not an older order.
+
+        Taken from the preview the clerk just heard when it was of these words; offline, the words are read again. With
+        a live model and no matching preview, nothing is guessed and the order history is used as before."""
+        chemist_id = chemist["chemist_id"]
+        seen = self.store.get_parse(f"chemist:{chemist_id}")
+        parsed: ParsedOrder | None = None
+        if repeat_base is None and seen and (seen.get("transcript") or "").strip() == text:
+            parsed = ParsedOrder.model_validate(seen)
+        elif self.gemini.offline:
+            parsed = self.repeat_aware(chemist, text, lambda t: parse_order(self.gemini, self.catalogue, chemist, text=t),
+                                       repeat_base)
+        if parsed is None:
+            return []
+        if clarifications:
+            parsed = apply_clarifications(self.catalogue, parsed, clarifications)
+        return [{"sku_id": ln.sku_id, "qty": ln.qty} for ln in parsed.lines if ln.sku_id]
 
     def inbox(self) -> list[dict[str, Any]]:
         approved = {o.get("message_id"): o["order_id"] for o in self.store.list_orders() if o.get("message_id")}
@@ -170,6 +274,8 @@ class Services:
             parsed = self.store.get_parse(msg["id"])
             status = "approved" if msg["id"] in approved else "parsed" if parsed else "new"
             chemist = self.ref.chemist(msg.get("chemist_id", "")) or {}
+            msg.pop("send_digest", None)
+            msg.pop("repeat_base", None)  # earlier order is private to the shop
             out.append({**msg, "status": status, "parsed": parsed, "order_id": approved.get(msg["id"]),
                         "chemist": {"shop_name": chemist.get("shop_name"), "owner_first_name": chemist.get("owner_first_name"),
                                     "pin": chemist.get("pin"), "language": chemist.get("language")} if chemist else None})
@@ -179,9 +285,9 @@ class Services:
 
     def parse_order(self, chemist_id: str | None, message_id: str | None, upload: Upload | None,
                     text: str | None) -> ParsedOrder:
-        item = self.find_message(message_id)
-        if message_id and item is None and not upload and not text:
-            raise NotFound("Inbox message", message_id)
+        item = self._order_message(message_id, chemist_id)
+        if item and (upload or (text and text != item.get("text"))):
+            raise BadRequest("Read the saved message as sent. Submit new content separately.")
         chemist_id = chemist_id or (item or {}).get("chemist_id")
         if not chemist_id:
             raise BadRequest("chemist_id is required.")
@@ -203,19 +309,63 @@ class Services:
             if expected_path is not None:
                 expected_hint = json.loads(expected_path.read_text(encoding="utf-8"))
 
-        parsed = parse_order(self.gemini, self.catalogue, chemist, message_id=message_id, upload=upload, text=text,
-                             expected_hint=expected_hint)
+        if upload is None and text:
+            parsed = self.repeat_aware(chemist, text, lambda t: parse_order(
+                self.gemini, self.catalogue, chemist, message_id=message_id, text=t, expected_hint=expected_hint),
+                (item or {}).get("repeat_base"))
+        else:
+            parsed = parse_order(self.gemini, self.catalogue, chemist, message_id=message_id, upload=upload, text=text,
+                                 expected_hint=expected_hint)
         if item and item.get("clarifications") and text == item.get("text"):
             answers = [Clarification.model_validate(c) for c in item["clarifications"]]
             parsed = apply_clarifications(self.catalogue, parsed, answers)
         parsed = apply_learned(self.store, self.catalogue, parsed)
-        self.store.save_parse(message_id or f"chemist:{chemist_id}", parsed.model_dump())
-        self._record_stockouts(chemist, message_id, parsed)
-        counts = {s: sum(1 for ln in parsed.lines if ln.status == s) for s in ("matched", "uncertain", "unknown")}
-        self.store.log_parse({"at": utc_now(), "chemist_id": chemist_id, "message_id": message_id,
-                              "lines": len(parsed.lines), "model": parsed.model, "latency_ms": parsed.latency_ms,
-                              "cached": parsed.cached, **counts})
+        if item and item.get("heard_lines"):
+            # A learned alias must never turn an unconfirmed line green after the read-back check.
+            parsed = hold_unheard(self.catalogue, parsed, item["heard_lines"])
+        if item and item.get("held_lines"):
+            # A split part's text is only item and count: the doubt the chemist's slip showed is kept with the message.
+            parsed = hold_as_sent(parsed, item["held_lines"])
+        parsed = self.explain(parsed.model_copy(update={"message_id": message_id}))
+        with self.store.batch():
+            self.store.save_parse(message_id or f"chemist:{chemist_id}", parsed.model_dump())
+            self._record_stockouts(chemist, message_id, parsed)
+            counts = {s: sum(1 for ln in parsed.lines if ln.status == s) for s in ("matched", "uncertain", "unknown")}
+            self.store.log_parse({"at": utc_now(), "chemist_id": chemist_id, "message_id": message_id,
+                                  "lines": len(parsed.lines), "model": parsed.model, "latency_ms": parsed.latency_ms,
+                                  "cached": parsed.cached, **counts})
         return parsed
+
+    def explain(self, parsed: ParsedOrder) -> ParsedOrder:
+        """Add the "How it decided" steps for the clerk's screen."""
+        return explain_order(parsed, catalogue_size=len(self.catalogue.skus), live=not self.gemini.offline,
+                             budget_inr=self.settings.daily_budget_inr)
+
+    def _last_order(self, chemist_id: str) -> tuple[str, list[tuple[str, int]]] | None:
+        return last_order(chemist_id, self.extended.frame("orders"), self.extended.frame("order_lines"),
+                          self._placed_orders(chemist_id))
+
+    def repeat_aware(self, chemist: dict[str, Any], text: str, run: Callable[[str], ParsedOrder],
+                     repeat_base: dict[str, Any] | None = None) -> ParsedOrder:
+        """Parse `text`, but when it asks for "the same as last time", start from the shop's last order."""
+        asked, rest = split_repeat(text)
+        if not asked:
+            return run(text)
+        if asks_for_more(rest):
+            parsed = run(leave_out_as_cancels(rest, self.catalogue))
+        else:
+            parsed = ParsedOrder(chemist_id=chemist["chemist_id"], language=chemist.get("language", "hi"),
+                                 model="repeat-last-order")
+        if repeat_base is None:
+            found = self._last_order(chemist["chemist_id"])
+        elif repeat_base:
+            found = (repeat_base["day"], [(ln["sku_id"], ln["qty"]) for ln in repeat_base["lines"]])
+        else:
+            found = None
+        parsed = parsed.model_copy(update={"transcript": parsed.transcript or text})
+        if found is None:
+            return no_last_order(parsed)
+        return merge(parsed, repeat_lines(self.catalogue, found), found[0])
 
     # ------------------------------------------------------------ field notes
 
@@ -223,6 +373,7 @@ class Services:
         """A salesman's spoken visit note, read into structured demand. Nothing is stored."""
         return read_note(req, self.catalogue, self.ref.chemists, self.ref.area)
 
+    @batched
     def save_field_note(self, req: FieldNoteRequest, salesman: str) -> SavedFieldNote:
         """Store a visit note and add what ran out or was asked for to the stock-outs the radar reads."""
         note = self.read_field_note(req)
@@ -262,12 +413,14 @@ class Services:
     # ----------------------------------------------------------------- orders
 
     @serial
+    @batched
     def create_order(self, body: OrderCreate) -> str:
         chemist = self.ref.chemist(body.chemist_id)
         if chemist is None:
             raise NotFound("Chemist", body.chemist_id)
         if not body.lines:
             raise BadRequest("An order needs at least one line.")
+        msg = self._order_message(body.message_id, body.chemist_id)
         if body.message_id and any(o.get("message_id") == body.message_id for o in self.store.list_orders()):
             raise Conflict("This message already has an approved order.")
         final: list[OrderLine] = []
@@ -280,7 +433,7 @@ class Services:
         original_lines = self._original_lines(body)
         order_id = new_id("ord")
         now = utc_now()
-        prompted = self._prompted_for(body.message_id, final)
+        prompted = self._prompted_for(msg, final)
         record = OrderRecord(order_id=order_id, chemist_id=body.chemist_id, pin=chemist["pin"],
                              message_id=body.message_id, lines=final, approved_by=body.approved_by, created_at=now,
                              prompted=prompted)
@@ -300,9 +453,8 @@ class Services:
         )
         return order_id
 
-    def _prompted_for(self, message_id: str | None, final: list[OrderLine]) -> dict[str, int]:
+    def _prompted_for(self, msg: dict[str, Any] | None, final: list[OrderLine]) -> dict[str, int]:
         """Units EarlyRx itself suggested for this order because of an alert, capped at what was approved per item."""
-        msg = self.find_message(message_id) if message_id else None
         asked = (msg or {}).get("prompted") or {}
         approved: dict[str, int] = {}
         for ln in final:
@@ -319,11 +471,55 @@ class Services:
         return suggest_reorder(
             chemist, self.catalogue, self.signal.alerts(), as_of=self.signal.engine.as_of,
             orders=self.extended.frame("orders"), lines=self.extended.frame("order_lines"),
-            shortages=self.extended.frame("not_available_log"), live_orders=self.store.list_orders(),
+            shortages=self.extended.frame("not_available_log"), live_orders=self._placed_orders(chemist_id),
             area=self.ref.area(chemist["pin"]), radar=self.signal.radar(),
         )
 
     @serial
+    def _placed_orders(self, chemist_id: str) -> list[dict[str, Any]]:
+        """Count each send once, using the clerk's approved lines in place of the draft at the original send time.
+
+        Only parts of a split are combined. Legacy splits used their shared timestamp as the grouping key.
+        """
+        approved = {o.get("message_id") or o["order_id"]: o for o in self.store.list_orders()
+                    if o.get("chemist_id") == chemist_id}
+        orders: list[dict[str, Any]] = []
+        splits: dict[str, dict[str, Any]] = {}
+
+        def add(at: str, lines: list[dict[str, Any]], split: str | None = None) -> None:
+            if split is None or split not in splits:
+                order = {"chemist_id": chemist_id, "created_at": at, "lines": []}
+                orders.append(order)
+                if split is not None:
+                    splits[split] = order
+            else:
+                order = splits[split]
+            order["lines"].extend(ln for ln in lines if ln.get("sku_id"))
+
+        for msg in self.store.list_messages():
+            if msg.get("chemist_id") != chemist_id:
+                continue
+            order = approved.pop(msg["id"], None)
+            # A distributor's unapproved interpretation cannot supersede the chemist's read-back.
+            lines = ((order or {}).get("lines") or msg.get("heard_lines")
+                     or (self.store.get_parse(msg["id"]) or {}).get("lines") or msg.get("sent_lines") or [])
+            at = msg.get("received_at", "")
+            add(at, lines, msg.get("split_id", at) if msg.get("source") == "split" else None)
+        for ext in self.store.list_external_orders():
+            if ext.get("chemist_id") == chemist_id:
+                at = ext.get("created_at", "")
+                add(at, ext.get("lines") or [], ext.get("split_id", at))
+        for split_order in splits.values():
+            # Two suppliers can each cover part of one SKU. A repeat asks for the total once.
+            totals: dict[str, int] = {}
+            for ln in split_order["lines"]:
+                totals[ln["sku_id"]] = totals.get(ln["sku_id"], 0) + ln["qty"]
+            split_order["lines"] = [{"sku_id": sku, "qty": min(10000, qty - offset)}
+                                    for sku, qty in totals.items() for offset in range(0, qty, 10000)]
+        return [*approved.values(), *orders]
+
+    @serial
+    @batched
     def send_reorder(self, body: ReorderSend) -> dict[str, Any]:
         """The chemist accepts a suggested reorder (as is or edited). It lands in the inbox already read, and the
         alert-driven extra is recorded so the outbreak signal does not count EarlyRx's own nudge."""
@@ -338,8 +534,7 @@ class Services:
             boost = min(item.boost_qty, item.qty)
             lines.append(ReorderLine(sku_id=sku.sku_id, brand=sku.brand, strength=sku.strength, unit=sku.unit,
                                      group=sku.group, qty=item.qty, base_qty=item.qty - boost, boost_qty=boost))
-        prompted = {ln.sku_id: ln.boost_qty for ln in lines if ln.boost_qty}
-        extra = sum(prompted.values())
+        extra = sum(ln.boost_qty for ln in lines)
         return self._send_suggested(
             chemist, body.chemist_id, lines, source="reorder",
             notes="Suggested by EarlyRx from this shop's own ordering and accepted by the chemist.",
@@ -354,10 +549,13 @@ class Services:
         boost_qty is prompted demand, recorded so the outbreak signal leaves it out."""
         text = order_text(lines)
         message_id = new_id("msg")
-        prompted = {ln.sku_id: ln.boost_qty for ln in lines if ln.boost_qty}
+        prompted: dict[str, int] = {}
+        for ln in lines:
+            if ln.boost_qty:
+                prompted[ln.sku_id] = prompted.get(ln.sku_id, 0) + ln.boost_qty
         self.store.add_message({
             "id": message_id, "chemist_id": chemist_id,
-            "received_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "received_at": datetime.now().astimezone().isoformat(),
             "type": "text", "text": text, "media": None, "expected": None, "source": source, "prompted": prompted,
         })
         parsed = ParsedOrder(
@@ -493,16 +691,17 @@ class Services:
             raise BadRequest("This return has no value at your invoiced price.", code="zero_value")
         claim = ReturnClaim(
             claim_id=new_id("ret"), chemist_id=body.chemist_id, distributor=report.home, lines=lines, value_rs=value,
-            sent_at=datetime.now().astimezone().isoformat(timespec="seconds"),
+            sent_at=datetime.now().astimezone().isoformat(),
             note="Simulated: the return reaches the demo distributor's records, not a real one.",
         )
-        self.store.add_return(claim.model_dump())
-        self.store.add_audit(
-            chemist.get("owner_first_name") or body.chemist_id, "return_sent", claim.claim_id,
-            f"{chemist['shop_name']} sent an expiry return of {len(lines)} batches to {report.home}, "
-            f"worth Rs {value:,.0f} at invoiced price.",
-            detail={"chemist_id": body.chemist_id, "batches": [ln.batch_no for ln in lines], "value_rs": value},
-        )
+        with self.store.batch():
+            self.store.add_return(claim.model_dump())
+            self.store.add_audit(
+                chemist.get("owner_first_name") or body.chemist_id, "return_sent", claim.claim_id,
+                f"{chemist['shop_name']} sent an expiry return of {len(lines)} batches to {report.home}, "
+                f"worth Rs {value:,.0f} at invoiced price.",
+                detail={"chemist_id": body.chemist_id, "batches": [ln.batch_no for ln in lines], "value_rs": value},
+            )
         return claim
 
     # ------------------------------------------------------- 10x: refill reminders for chronic patients
@@ -529,6 +728,7 @@ class Services:
             report.stock_ordered_on = today
         return report
 
+    @batched
     def _refill_event(self, chemist: dict[str, Any], kind: str, p: rf.Patient, **extra: Any) -> None:
         self.store.add_refill_event({"kind": kind, "chemist_id": chemist["chemist_id"], "patient_id": p.patient_id,
                                      "day": self._today().isoformat(), "at": utc_now(), **extra})
@@ -541,11 +741,18 @@ class Services:
                                  detail={"chemist_id": chemist["chemist_id"], "sku_id": p.sku_id})
 
     @serial
+    @batched
     def refill_act(self, body: RefillAct) -> RefillReport:
         chemist, patients = self._register(body.chemist_id)
         p = next((x for x in patients if x.patient_id == body.patient_id), None)
         if p is None:
             raise NotFound("Patient", body.patient_id)
+        if body.action == "remind" and p.stopped:
+            raise Conflict(f"Reminders for {p.label} are stopped. Turn them back on first.")
+        if body.action == "resume" and not p.stopped:
+            return self.refill_report(body.chemist_id)
+        if body.action == "remind" and p.reminded_on == self._today():
+            return self.refill_report(body.chemist_id)  # already marked today: one row in the log, not two
         self._refill_event(chemist, body.action, p)
         return self.refill_report(body.chemist_id)
 
@@ -554,15 +761,20 @@ class Services:
         """What the chemist said about a patient: added, came for a refill, remind them, or stop reminding."""
         chemist, patients = self._register(body.chemist_id)
         lang = chemist.get("language") or "hi"
-        text = body.text.strip()
-        action = rf.intent(text)
+        said = body.text.strip()
+        text = to_latin(said)  # the browser hears Hindi and Marathi in Devanagari; labels and brands are Latin
+        action = rf.intent(said) if rf.intent(said) != "add" else rf.intent(text)
         if action != "add":
-            pool = [x for x in patients if not x.stopped] or patients
-            p = rf.narrow(rf.find_patient(text, pool), pool, text,
+            # Resolve the named medicine before excluding stopped rows so another refill cannot be marked.
+            p = rf.narrow(rf.find_patient(text, patients), patients, text,
                           lambda sku_id: (s.brand if (s := self.catalogue.get(sku_id)) else sku_id))
-            if p is None:
+            if p is None or p.stopped:
                 return RefillVoiceResult(action="unclear", reply=rf.reply("unclear", lang),
                                          report=self.refill_report(body.chemist_id))
+            if action == "remind" and p.reminded_on == self._today():
+                report = self.refill_report(body.chemist_id)
+                return RefillVoiceResult(action="remind", reply=rf.reply("remind", lang, p), report=report,
+                                         patient=next((r for r in report.patients if r.patient_id == p.patient_id), None))
             self._refill_event(chemist, action, p)
             sku = self.catalogue.get(p.sku_id)
             after = rf.replay([p], [{"kind": action, "chemist_id": chemist["chemist_id"], "patient_id": p.patient_id,
@@ -575,20 +787,39 @@ class Services:
                 reply=rf.reply(action, lang, after, sku.brand if sku else "", sku.unit if sku else "", due),
                 report=report)
         parsed = parse_order(self.gemini, self.catalogue, chemist, text=text)
-        line = next((ln for ln in parsed.lines if ln.sku_id), None)
+        products = [ln for ln in parsed.lines if ln.sku_id]
+        line = products[0] if len(products) == 1 else None
         label = rf.label_before(text, line.raw_text) if line else ""
         sku = self.catalogue.get(line.sku_id) if line and line.sku_id else None
-        if sku is None or not label:
+        every = rf.every_from(text)
+        if sku is None or not label or every is None:
             return RefillVoiceResult(action="unclear", reply=rf.reply("unclear", lang),
                                      report=self.refill_report(body.chemist_id))
         assert line is not None
-        p = rf.Patient(new_id("pt"), label, sku.sku_id, max(1, min(line.qty, 20)), rf.every_from(text), self._today(),
-                       lang, simulated=False)
+        same = next((x for x in patients if not x.stopped and x.sku_id == sku.sku_id
+                     and x.label.lower() == label.lower()), None)
+        if same is not None:  # said again: one row, not a second reminder and twice the stock
+            report = self.refill_report(body.chemist_id)
+            return RefillVoiceResult(action="already", reply=rf.reply("already", lang, same, sku.brand, sku.unit),
+                                     patient=next((r for r in report.patients if r.patient_id == same.patient_id), None),
+                                     report=report)
+        per_day = rf.daily_dose(text)
+        # A daily dose replaces the pack count, but never resolves an ambiguous product.
+        qty = line.qty if line.status == "matched" else None
+        if per_day is not None:
+            qty = rf.strips_for_interval(per_day, sku.pack, every) if self._names_exactly(line.raw_text) else None
+        if qty is None or not 1 <= qty <= 20:  # never silently cap a larger request
+            return RefillVoiceResult(action="unclear", reply=rf.reply("unclear", lang),
+                                     report=self.refill_report(body.chemist_id))
+        p = rf.Patient(new_id("pt"), label, sku.sku_id, qty, every, self._today(), lang, simulated=False)
+        if body.check:  # read back first; the patient is saved only on the shop's yes
+            return RefillVoiceResult(action="check", reply=rf.reply("check", lang, p, sku.brand, sku.unit, per_day=per_day),
+                                     report=self.refill_report(body.chemist_id))
         self._refill_event(chemist, "add", p, label=p.label, sku_id=p.sku_id, qty=p.qty, every_days=p.every_days,
                            lang=lang)
         report = self.refill_report(body.chemist_id)
         return RefillVoiceResult(action="add", patient=next((r for r in report.patients if r.patient_id == p.patient_id), None),
-                                 reply=rf.reply("add", lang, p, sku.brand, sku.unit), report=report)
+                                 reply=rf.reply("add", lang, p, sku.brand, sku.unit, per_day=per_day), report=report)
 
     # -------------------------------------------------------------------------------------------- udhaar book
 
@@ -615,6 +846,7 @@ class Services:
         return next((c for c in report.customers if c.customer_id == cid), None)
 
     @serial
+    @batched
     def ledger_remind(self, body: LedgerRemind) -> LedgerReport:
         chemist, accounts = self._book(body.chemist_id)
         acc = next((a for a in accounts.values() if lb.customer_id(a.label) == body.customer_id), None)
@@ -630,17 +862,31 @@ class Services:
                              chemist["chemist_id"], f"{chemist['shop_name']} drafted a settle-up note for a credit "
                              "customer (simulated, not sent).", detail={"chemist_id": chemist["chemist_id"]})
 
-    @serial
+    def _names_exactly(self, raw: str) -> bool:
+        """"Dolo 650" names a medicine; "Shinde" only looks like Zinc, and is the customer, not an item."""
+        ranked = self.catalogue.rank(raw, limit=1)
+        return bool(ranked) and ranked[0].exact
+
     def ledger_voice(self, body: LedgerVoice) -> LedgerVoiceResult:
         """A spoken line for the udhaar book: credit given, money paid back, what someone owes, or a settle-up note."""
+        chemist = self.ref.chemist(body.chemist_id)
+        if chemist is None:
+            raise NotFound("Chemist", body.chemist_id)
+        text = body.text.strip()
+        action = lb.intent(text)
+        parsed = parse_order(self.gemini, self.catalogue, chemist, text=text) if action == "credit" else None
+        return self._apply_ledger_voice(body, action, parsed)
+
+    @serial
+    @batched
+    def _apply_ledger_voice(self, body: LedgerVoice, action: str, parsed: ParsedOrder | None) -> LedgerVoiceResult:
+        # Read the balance and commit in one critical section, after any slow model call.
         chemist, accounts = self._book(body.chemist_id)
         lang = chemist.get("language") or "hi"
         text = body.text.strip()
-        action = lb.intent(text)
         fits = lb.candidates(text, accounts)
         acc = fits[0] if len(fits) == 1 else None
-        parsed = parse_order(self.gemini, self.catalogue, chemist, text=text) if action == "credit" else None
-        items = [ln for ln in parsed.lines if ln.sku_id] if parsed else []
+        items = [ln for ln in parsed.lines if ln.sku_id and self._names_exactly(ln.raw_text)] if parsed else []
         masked = lb.mask_items(text, [ln.raw_text for ln in items])
         said = lb.amount_in(text, masked)
 
@@ -655,6 +901,12 @@ class Services:
 
         if action == "unclear":
             return done("unclear")
+        if action == "signed":  # never guess which way a "minus" goes, and never open "Rao ji minus" as a customer
+            amount = said[0] if said else 0
+            heard = acc.label if acc else lb.name_before(lb.SIGNED.sub(" ", text), str(amount)) if amount else ""
+            return done("unclear", acc.label if acc else "", lb.reply("signed", lang, heard, amount))
+        if action in ("credit", "paid") and len(lb.amounts_said(text, masked)) > 1:
+            return done("unclear", reply=lb.reply("two_amounts", lang))  # never guess which of two amounts
         if action == "credit":
             if said is None:
                 return done("unclear", reply=lb.reply("no_amount", lang))
@@ -663,6 +915,8 @@ class Services:
                 key = name.lower()
                 if key in accounts:
                     acc = accounts[key]
+                elif acc is not None and (lb.sounds_like(name, acc.label) or lb.adds_only_titles(name, acc.label)):
+                    pass  # "पाटील काका", "Khan sahab ji": the account already on the book
                 elif len(fits) > 1:
                     return which()  # "Sharma" with Sharma ji and Sharma aunty on the book: ask, never open a third
                 elif not (acc and len(name.split()) == 1 and acc.label.split()[0].lower() == key):
@@ -670,6 +924,8 @@ class Services:
             if acc is None:
                 return which() if len(fits) > 1 else done("unclear", reply=lb.reply("who", lang))
             note = ", ".join(dict.fromkeys(s.brand for ln in items if (s := self.catalogue.get(ln.sku_id or ""))))
+            if body.check:  # read back first; nothing is written until the shop says yes
+                return done("check", acc.label, lb.reply("check_credit", lang, acc.label, said[0], acc.balance + said[0]))
             self._ledger_event(chemist, "credit", acc.label, amount=said[0], note=note[:120], entry_id=new_id("ud"),
                                lang=acc.lang)
             return done("credit", acc.label, lb.reply("credit", lang, acc.label, said[0], acc.balance + said[0]))
@@ -687,10 +943,13 @@ class Services:
             return done("unclear", acc.label, lb.reply("no_amount", lang))
         if said[0] > acc.balance:
             return done("unclear", acc.label, lb.reply("overpaid", lang, acc.label, balance=max(acc.balance, 0)))
+        if body.check:
+            return done("check", acc.label, lb.reply("check_paid", lang, acc.label, said[0], acc.balance - said[0]))
         self._ledger_event(chemist, "paid", acc.label, amount=said[0], entry_id=new_id("ud"), lang=acc.lang)
         return done("paid", acc.label, lb.reply("paid", lang, acc.label, said[0], acc.balance - said[0]))
 
     @serial
+    @batched
     def send_refill_stock(self, body: RefillStockSend) -> dict[str, Any]:
         """Order what the week's refills need. Units for patients who had lapsed are prompted demand (only the
         reminder brings them back), so the outbreak signal's chronic yardstick never moves because of EarlyRx."""
@@ -720,40 +979,69 @@ class Services:
         return {**out, "prompted_units": lapsed}
 
     @serial
+    @batched
     def send_split(self, body: SplitSend) -> dict[str, Any]:
         """Send each part of the plan to its distributor. The usual distributor's part (plus anything nobody has in
         stock, so it can source it) lands in the inbox already read; other parts go to the simulated distributors and
         count towards the outbreak signal straight away."""
+        # Replay before planning. Even if stock or credit changed, this send already has a receipt.
+        receipt_key = f"{body.chemist_id}:{body.send_key}" if body.send_key else None
+        if receipt_key:
+            # exclude_none: a send with no held line hashes exactly as it did before lines could carry a hold.
+            payload = body.model_dump_json(include={"lines", "unmatched"}, exclude_none=True)
+            digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            existing = self.store.get_split_receipt(receipt_key)
+            if existing is not None:
+                if existing["digest"] != digest:
+                    raise Conflict("That send key belongs to a different split order. Start a new send.")
+                return existing["result"]
         plan = self.split_plan(body)
         over = [p.short_name for p in plan.parts if p.over_credit]
         if over:
             raise BadRequest(f"Over your credit room at {', '.join(over)}. Clear some dues or take lines off first.",
                              code="over_credit")
         chemist = self.ref.chemist(body.chemist_id) or {}
-        now = datetime.now().astimezone().isoformat(timespec="seconds")
+        now = datetime.now().astimezone().isoformat()
+        split_id = new_id("split")
         home = next((p for p in plan.parts if p.distributor_id == HOME), None)
-        home_lines = [(ln.sku_id, ln.qty) for ln in (home.lines if home else [])] + [(u.sku_id, u.qty) for u in plan.unfilled]
+        # Combined lines can exceed OrderLine's per-line limit. Preserve all units in bounded chunks.
+        home_lines = [(ln.sku_id, min(10000, ln.qty - offset)) for ln in [*(home.lines if home else []), *plan.unfilled]
+                      for offset in range(0, ln.qty, 10000)]
         others = [p for p in plan.parts if p.distributor_id != HOME]
         elsewhere = "; ".join(f"{p.short_name}: " + ", ".join(f"{ln.brand} {ln.qty}" for ln in p.lines) for p in others)
+
+        # What the chemist's slip held (a doubt about the count or the pack) stays held wherever the item lands. One
+        # item can be several spoken lines and several parts, so the hold is by item.
+        holds: dict[str, dict[str, Any]] = {}
+        for item in body.lines:
+            if item.status and item.status != "matched" and item.sku_id not in holds:
+                holds[item.sku_id] = {"sku_id": item.sku_id, "status": "uncertain",
+                                      "reason": (item.reason or "").strip() or None,
+                                      "raw_text": (item.raw_text or "").strip() or None}
 
         unmatched = [u for u in body.unmatched if u.raw_text.strip()]
         message_id = None
         if home_lines or unmatched:
             message_id = new_id("msg")
-            spoken = body.text.strip()
+            # The usual distributor gets its own part only: never the whole spoken order (which can hold what went to
+            # a rival, or a customer's name), and never what was bought elsewhere or at what price.
+            spoken = ", ".join([f"{self.catalogue.get(s).brand} {q}" for s, q in home_lines]  # type: ignore[union-attr]
+                               + [f"{u.raw_text.strip()} {u.qty}" for u in unmatched])
+            home_holds = [holds[s] for s in dict(home_lines) if s in holds]
             self.store.add_message({
                 "id": message_id, "chemist_id": body.chemist_id, "received_at": now, "type": "text",
-                "text": spoken or ", ".join([f"{self.catalogue.get(s).brand} {q}" for s, q in home_lines]  # type: ignore[union-attr]
-                                            + [f"{u.raw_text.strip()} {u.qty}" for u in unmatched]),
-                "media": None, "expected": None, "source": "split", "split_elsewhere": elsewhere,
+                "text": spoken, "media": None, "expected": None, "source": "split", "split_id": split_id,
+                # Kept with the message so reading its text again cannot turn a held line green.
+                **({"held_lines": home_holds} if home_holds else {}),
             })
             lines = [self.catalogue.enrich(OrderLine(raw_text=f"{self.catalogue.get(s).brand} {q}", sku_id=s, qty=q,  # type: ignore[union-attr]
                                                      unit=self.catalogue.get(s).unit, confidence=1.0, status="matched"))  # type: ignore[union-attr]
                      for s, q in home_lines]
+            lines = [held_line(ln, holds[ln.sku_id]) if ln.sku_id in holds else ln for ln in lines]
             # Lines nobody could match still reach the clerk, so a split never quietly drops what was said.
             lines += [OrderLine(raw_text=u.raw_text.strip(), qty=u.qty, status="unknown",
                                 reason="Not matched to the catalogue. Check with the chemist.") for u in unmatched]
-            note = f"Split order. Sent elsewhere for price or stock: {elsewhere}." if elsewhere else ""
+            note = "Split order: the chemist sent the rest to another distributor." if elsewhere else ""
             self.store.save_parse(message_id, ParsedOrder(
                 message_id=message_id, chemist_id=body.chemist_id, language=chemist.get("language") or "hi",
                 transcript=spoken, lines=lines, notes=note, model="EarlyRx split (read before sending)",
@@ -767,10 +1055,15 @@ class Services:
                 sku = self.catalogue.get(ln.sku_id)
                 ext_lines.append({"sku_id": ln.sku_id, "brand": ln.brand, "qty": ln.qty, "unit": ln.unit,
                               "group": sku.group if sku else None, "price_rs": ln.price_rs})
+                if ln.sku_id in holds:
+                    # No clerk screen exists for a simulated distributor; the order still says the line is held.
+                    hold = holds[ln.sku_id]
+                    ext_lines[-1].update(status="uncertain", reason=hold["reason"] or SLIP_HOLD,
+                                         raw_text=hold["raw_text"] or f"{ln.brand} {ln.qty}")
             self.store.add_external_order({
                 "order_id": ext_id, "distributor_id": part.distributor_id, "distributor": part.name,
                 "chemist_id": body.chemist_id, "pin": chemist.get("pin"), "lines": ext_lines, "total_rs": part.total_rs,
-                "created_at": now, "simulated": True,
+                "created_at": now, "simulated": True, "split_id": split_id,
             })
             sent_parts.append({"order_id": ext_id, "distributor": part.short_name, "lines": len(ext_lines),
                                "total_rs": part.total_rs, "delivers": part.delivers})
@@ -781,7 +1074,10 @@ class Services:
             detail={"chemist_id": body.chemist_id, "parts": [p.distributor_id for p in plan.parts],
                     "saving_rs": plan.saving_rs, "unfilled": len(plan.unfilled), "unmatched": len(unmatched)},
         )
-        return {"message_id": message_id, "elsewhere": sent_parts, "saving_rs": plan.saving_rs}
+        result = {"message_id": message_id, "elsewhere": sent_parts, "saving_rs": plan.saving_rs}
+        if receipt_key:
+            self.store.save_split_receipt(receipt_key, {"digest": digest, "result": result})
+        return result
 
     def _original_lines(self, body: OrderCreate) -> list[dict[str, Any]] | None:
         """The AI's reading to diff against: sent by the client, else the stored parse."""
@@ -836,7 +1132,7 @@ class Services:
     # ------------------------------------------------------------- ASHA loop
 
     def asha_report(self, asha_id: str, locality_id: str, upload: Upload | None, text: str | None,
-                    replaces: str | None = None, draft: bool = False) -> AshaReportResult:
+                    replaces: str | None = None) -> AshaReportResult:
         """Store one ASHA visit report. `replaces` is the report_id of her earlier report for the same visit when she
         corrects it on the confirm screen: the correction takes its place instead of counting as a second visit."""
         asha = self.ref.asha_by_id(asha_id)
@@ -849,32 +1145,44 @@ class Services:
             raise AppError(422, "wrong_area",
                            f"{locality['name']} is outside this ASHA's area (pin {asha['pin']}). "
                            "Pick a locality from her own visit list.")
+        parsed = parse_asha_report(self.gemini, asha, upload=upload, text=text)
+        return self._save_asha_report(asha_id, locality, parsed, replaces)
+
+    @serial
+    def _save_asha_report(self, asha_id: str, locality: dict[str, Any], parsed: ParsedAsha,
+                          replaces: str | None) -> AshaReportResult:
+        locality_id = locality["locality_id"]
+        current = self.store.list_asha_reports()
         if replaces is not None:
-            earlier_report = next((r for r in self.store.list_asha_reports() if r.get("report_id") == replaces), None)
+            earlier_report = next((r for r in current if r.get("report_id") == replaces), None)
             if earlier_report is None:
                 raise NotFound("ASHA report", replaces)
             if (earlier_report["asha_id"], earlier_report["locality_id"]) != (asha_id, locality_id):
                 raise BadRequest("A correction must be for the same ASHA and the same locality as the report it fixes.")
-        parsed = parse_asha_report(self.gemini, asha, upload=upload, text=text)
         report = with_count_checks(parsed.report.model_copy(update={"notes": parsed.report.notes[:NOTES_MAX]}))
+        counts = (report.households_visited, report.fever, report.diarrhoea, report.cough, report.breathing, report.rash,
+                  report.children_affected, report.referred)
+        if not any(counts) and not report.water_issue_reported and not report.unsure:
+            # "hello", "test": nothing to count. Saving it would log a visit with no households in it.
+            raise BadRequest("No counts were found in this report. Say how many houses you visited and how many "
+                             "people had each symptom, like \u201c30 ghar, 8 mein bukhar, 3 bacche\u201d.",
+                             code="no_counts")
         digest = hashlib.sha256(" ".join(report.transcript.lower().split()).encode("utf-8")).hexdigest()
-        today = utc_now()[:10]
-        for earlier in self.store.list_asha_reports():
+        created_at = utc_now()
+        today = datetime.fromisoformat(created_at).astimezone(IST).date()
+        for earlier in current:
             if earlier.get("report_id") == replaces:
                 continue
-            if (earlier["asha_id"], earlier["locality_id"], earlier.get("transcript_hash"),
-                    str(earlier.get("created_at", ""))[:10]) == (asha_id, locality_id, digest, today):
+            if (earlier["asha_id"], earlier["locality_id"], earlier.get("transcript_hash")) != (asha_id, locality_id, digest):
+                continue
+            if datetime.fromisoformat(earlier["created_at"]).astimezone(IST).date() == today:
                 raise Conflict("This exact report was already submitted today for this locality; it was not counted twice.")
-
-        if draft:
-            # Read back only. Nothing is stored, counted or logged until she confirms.
-            return AshaReportResult(**report.model_dump(), model=parsed.model, latency_ms=parsed.latency_ms)
 
         pin = locality["pin"]
         before = {a.alert_id: a for a in self.signal.alerts() if pin in a.pins}
         report_id = new_id("rep")
         record = {"report_id": report_id, "asha_id": asha_id, "locality_id": locality_id,
-                  "locality": locality["name"], "pin": pin, "created_at": utc_now(),
+                  "locality": locality["name"], "pin": pin, "created_at": created_at,
                   "transcript_hash": digest, **report.model_dump()}
         if replaces is not None:
             record["replaces"] = replaces
@@ -916,9 +1224,12 @@ class Services:
         reported = {r["locality_id"] for r in self.store.list_asha_reports() if r["asha_id"] == asha_id}
         out: list[dict[str, Any]] = []
         seen: set[str] = set()
-        for approval in sorted(self.store.list_approvals(), key=lambda a: a["created_at"], reverse=True):
-            if approval["action"] != "asha_visit_list":
+        # The latest approval replaces the entire route. Store order breaks ties within a second.
+        routed: set[str] = set()
+        for approval in reversed(self.store.list_approvals()):
+            if approval["action"] != "asha_visit_list" or approval["alert_id"] in routed:
                 continue
+            routed.add(approval["alert_id"])
             group = approval["alert_id"].rsplit("-", 1)[0]
             for visit in sorted(approval.get("visit_list", []), key=lambda v: v["priority"]):
                 loc = self.ref.locality(visit["locality_id"])
@@ -942,24 +1253,38 @@ class Services:
         explanation = Explanation.model_validate(stored)
         visits: list[VisitItem] = []
         if body.action == "asha_visit_list":
-            visits = explanation.actions.asha_visit_list
-            original = "; ".join(f"{v.priority}. {v.name} ({v.landmark})" for v in visits)
+            drafted = explanation.actions.asha_visit_list
+            visits = drafted
+            original = "; ".join(f"{v.priority}. {v.name} ({v.landmark})" for v in drafted)
+            if body.visit_list == []:
+                raise BadRequest("Select at least one stop before approving the visit list.", code="bad_visit_list")
+            if body.visit_list:
+                # The officer's reordered list goes to the ASHAs, as long as every stop is one the draft named.
+                known = {v.locality_id: v for v in drafted}
+                if all(v.locality_id in known for v in body.visit_list) and \
+                        len({v.locality_id for v in body.visit_list}) == len(body.visit_list):
+                    visits = [known[v.locality_id].model_copy(update={"priority": k + 1})
+                              for k, v in enumerate(body.visit_list)]
+                else:
+                    raise BadRequest("The visit list can only reorder or drop the drafted stops.", code="bad_visit_list")
         else:
             original = getattr(explanation.actions, body.action)
-        final = (body.edited_text or "").strip() or original
+        final = (body.edited_text or "").strip() or (
+            "; ".join(f"{v.priority}. {v.name} ({v.landmark})" for v in visits) if visits else original)
         approval = ActionApproved(
             approval_id=new_id("apr"), alert_id=body.alert_id, action=body.action, approved_by=body.approved_by,
             created_at=utc_now(), text=final, edited=final != original, visit_list=visits,
         )
-        self.store.add_approval(approval.model_dump())
-        how = "after editing the draft" if approval.edited else "as drafted"
-        self.store.add_audit(
-            body.approved_by, "action_approved", body.alert_id,
-            f"Approved {body.action.replace('_', ' ')} for {body.alert_id} {how}.",
-            before={"text": original}, after={"text": final},
-            detail={"action": body.action, "edited": approval.edited, "model": explanation.model,
-                    "approved_text": final},
-        )
+        with self.store.batch():
+            self.store.add_approval(approval.model_dump())
+            how = "after editing the draft" if approval.edited else "as drafted"
+            self.store.add_audit(
+                body.approved_by, "action_approved", body.alert_id,
+                f"Approved {body.action.replace('_', ' ')} for {body.alert_id} {how}.",
+                before={"text": original}, after={"text": final},
+                detail={"action": body.action, "edited": approval.edited, "model": explanation.model,
+                        "approved_text": final},
+            )
         return approval
 
     # ------------------------------------------------------- extended data views
@@ -1038,18 +1363,13 @@ class Services:
         )
 
     def _days_to_action(self, alerts: list[Alert]) -> float | None:
-        """Mean days from EarlyRx first showing an alert to its first approved action. Both ends are on the clock:
-        an alert's start is a date in the order data and is never subtracted from a clock time (see seven17.py)."""
-        current = {a.alert_id for a in alerts}
-        shown: dict[str, datetime] = {}
-        for row in self.store.list_alerts_seen():
-            if row["alert_id"] in current and row["alert_id"] not in shown:
-                shown[row["alert_id"]] = datetime.fromisoformat(row["at"])
-        first: dict[str, datetime] = {}
+        """Mean days from an alert's first sign to its first approved action (wall-clock date of approval)."""
+        started = {a.alert_id: date.fromisoformat(a.started) for a in alerts}
+        first: dict[str, date] = {}
         for ap in sorted(self.store.list_approvals(), key=lambda x: x["created_at"]):
-            if ap["alert_id"] in shown and ap["alert_id"] not in first:
-                first[ap["alert_id"]] = datetime.fromisoformat(ap["created_at"])
-        gaps = [max(0.0, (first[k] - shown[k]).total_seconds() / 86400) for k in first]
+            if ap["alert_id"] in started and ap["alert_id"] not in first:
+                first[ap["alert_id"]] = datetime.fromisoformat(ap["created_at"]).date()
+        gaps = [max(0, (first[k] - started[k]).days) for k in first]
         return round(sum(gaps) / len(gaps), 1) if gaps else None
 
 

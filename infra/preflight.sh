@@ -28,8 +28,7 @@ unset KEY
 
 step "Google Cloud"
 if command -v gcloud >/dev/null 2>&1; then
-  PROJECT="${GOOGLE_CLOUD_PROJECT:-}"
-  [ -n "$PROJECT" ] || { echo "Set GOOGLE_CLOUD_PROJECT to your Google Cloud project id."; fail=1; }
+  PROJECT="${GOOGLE_CLOUD_PROJECT:-firstsign-buildathon}"
   ACCOUNT="$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null)"
   [ -n "$ACCOUNT" ] && echo "Signed in." || { echo "Not signed in: run gcloud auth login"; fail=1; }
   BILLING="$(gcloud billing projects describe "$PROJECT" --format='value(billingEnabled)' 2>/dev/null)"

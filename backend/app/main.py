@@ -20,12 +20,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from .api import router
-from .counter_api import router as counter_router
-from .public_alerts import router as public_router
-from .patient_qa import router as patient_router
 from .config import Settings
 from .context import AppContext, build_context
+from .counted import router as counted_router
+from .counter_api import router as counter_router
 from .errors import AppError
+from .patient_qa import router as patient_router
+from .public_alerts import router as public_router
 from .store import Store
 
 log = logging.getLogger("earlyrx")
@@ -146,43 +147,15 @@ def create_app(settings: Settings | None = None, store: Store | None = None) -> 
         log.exception("unhandled error", extra={"request_id": getattr(request.state, "request_id", "")})
         return _error(500, "internal_error", "Something went wrong on our side. Please try again.", request)
 
-    @app.get("/api/status", tags=["reference"])
-    def status(request: Request) -> dict[str, object]:
-        """Plain-words provider status for the header chips. Never includes the key itself."""
-        return provider_status(request.app.state.ctx.settings)
-
     app.include_router(router)
+    app.include_router(counted_router)
+    # Dawa Samjho, the patient read-back at the counter (rules and fixed templates, no model call).
     app.include_router(counter_router)
-    app.include_router(public_router)
     app.include_router(patient_router)
+    # The public health-alerts page: only alerts an officer confirmed and then published.
+    app.include_router(public_router)
     _mount_frontend(app, settings.frontend_dist)
     return app
-
-
-def provider_status(settings: Settings) -> dict[str, object]:
-    """Each voice/AI provider as 'active', 'key not set' or 'offline mode', with what the app does instead.
-
-    The app always works without a key: the browser hears the chemist (Web Speech API), rules and labelled
-    sample answers stand in for Gemini, and the browser's own voice reads orders back."""
-    if settings.gemini_api_key and not settings.demo_offline:
-        state = "active"
-    elif settings.gemini_api_key:
-        state = "offline mode"
-    else:
-        state = "key not set"
-    live = state == "active"
-    providers = [
-        {"name": "Speech-to-text", "state": "active",
-         "detail": "Your browser turns speech into text. "
-                   + ("Recordings from other browsers are transcribed by Gemini." if live
-                      else "Browsers without speech support can type instead.")},
-        {"name": "Understanding", "state": state,
-         "detail": "Gemini reads the order and finds unclear lines." if live
-         else "Built-in rules and saved sample answers read the order."},
-        {"name": "Voice reply", "state": state,
-         "detail": "Gemini speaks the read-back." if live else "Your browser's own voice speaks the read-back."},
-    ]
-    return {"mode": "live" if live else "offline", "ready": True, "version": __version__, "providers": providers}
 
 
 def _mount_frontend(app: FastAPI, dist: Path) -> None:

@@ -65,12 +65,23 @@ class ExplainAgent:
         if not refresh:
             cached = self.store.get_explanation(alert_id)
             if cached:
-                return Explanation.model_validate({**cached, "cached": True})
+                return self._only_reachable(Explanation.model_validate({**cached, "cached": True}))
         alert = self.signal.alert(alert_id)
         context = self.signal.explain_context(alert)
-        explanation = self._build(alert, context)
+        explanation = self._only_reachable(self._build(alert, context))
         self.store.save_explanation(alert_id, explanation.model_dump())
         return explanation
+
+    def _only_reachable(self, explanation: Explanation) -> Explanation:
+        """Drop drafted stops in pin codes with no ASHA on the roster: nobody would be asked to make them. New drafts
+        never contain one (explain_context leaves those localities out); an explanation saved before that rule may."""
+        with_asha = {a["pin"] for a in self.ref.asha}
+        visits = explanation.actions.asha_visit_list
+        keep = [v for v in visits if (loc := self.ref.locality(v.locality_id)) and loc["pin"] in with_asha]
+        if len(keep) == len(visits):
+            return explanation
+        keep = [v.model_copy(update={"priority": i + 1}) for i, v in enumerate(keep)]
+        return explanation.model_copy(update={"actions": explanation.actions.model_copy(update={"asha_visit_list": keep})})
 
     # ---------------------------------------------------------------- building
 
@@ -214,7 +225,7 @@ class ExplainAgent:
         )
         causes = [LikelyCause(
             cause=f"A local rise in {alert.group_label.lower()} illness",
-            evidence=f"{alert.reasons[1] if len(alert.reasons) > 1 else ''} Confidence from orders alone is {alert.confidence:.0%}.",
+            evidence=f"{alert.reasons[1] if len(alert.reasons) > 1 else ''} Confidence from orders alone is {(alert.base_confidence or alert.confidence):.0%}.",
             confidence=alert.confidence,
         )]
         distributor = (f"Stock up on {alert.group_label.lower()} medicines for {areas}: orders are {alert.ratio:.1f}x "

@@ -45,7 +45,7 @@ import pandas as pd
 
 from . import realdata
 from .blindspots import blind_spots
-from .catalogue import Catalogue
+from .catalogue import Catalogue, display_name
 from .config import Settings
 from .errors import NotFound
 from .ewma import EwmaResult, ewma_latest
@@ -150,7 +150,9 @@ def _logit(p: float) -> float:
 
 
 def _sigmoid(x: float) -> float:
-    return 1 / (1 + math.exp(-x))
+    # Keep the exponent non-positive even after many consecutive low reports.
+    e = math.exp(-abs(x))
+    return 1 / (1 + e) if x >= 0 else e / (1 + e)
 
 
 # ------------------------------------------------------------------------ cells
@@ -257,14 +259,15 @@ class SignalEngine:
                     out[b["pin"]].add(a["pin"])
         return out
 
-    def snapshot(self, live: list[LiveCount], last: int | None = None) -> Snapshot:
+    def snapshot(self, live: list[LiveCount], last: int | None = None, *, levels_only: bool = False) -> Snapshot:
         """Signal as of the last day of history (with today's live orders), or as of an earlier day `last` (an index
-        into self.dates) for replaying when an alert would first have shown. Live orders only count on the last day."""
+        into self.dates) for replaying when an alert would first have shown. Live orders only count on the last day.
+        Detection replay only needs levels, so it skips chart series, EWMA and start dates."""
         final = len(self.dates) - 1
-        last = final if last is None else max(RECENT_DAYS, min(last, final))
+        last = final if last is None else max(0, min(last, final))
         if last != final:
             live = []
-        units, chem = self.units.copy(), self.chem.copy()
+        units, chem = (self.units.copy(), self.chem.copy()) if live else (self.units, self.chem)
         live_chemists: dict[int, set[str]] = {}
         for item in live:
             col = self._index.get((item.pin, item.group))
@@ -275,16 +278,18 @@ class SignalEngine:
         for col, who in live_chemists.items():
             chem[last, col] += len(who)
 
-        t0 = max(0, last - SERIES_DAYS - RECENT_DAYS)
-        base_rows = {t: _baseline_row(units, t)[0] for t in range(t0, last + 1)}
+        recent_start = max(0, last - RECENT_DAYS + 1)
+        t0 = recent_start if levels_only else max(0, last - SERIES_DAYS - RECENT_DAYS)
+        base_rows = {t: _baseline_row(units, t)[0] for t in range(t0, last)}
         base_t, med_t, mad_t = _baseline_row(units, last)
+        base_rows[last] = base_t
         _, c_med, _ = _baseline_row(chem, last)
         win_lo = max(0, last - 34)
         c_win_max = chem[win_lo:max(win_lo + 1, last - 6)].max(axis=0)
 
-        recent_u = units[last - RECENT_DAYS + 1:last + 1].sum(axis=0)
-        recent_b = sum(base_rows[t] for t in range(last - RECENT_DAYS + 1, last + 1))
-        c_recent = chem[last - RECENT_DAYS + 1:last + 1].mean(axis=0)
+        recent_u = units[recent_start:last + 1].sum(axis=0)
+        recent_b = sum(base_rows[t] for t in range(recent_start, last + 1))
+        c_recent = chem[recent_start:last + 1].mean(axis=0)
 
         chronic_factor: dict[str, float] = {}
         for pin, cols in self.chronic_cols.items():
@@ -306,21 +311,23 @@ class SignalEngine:
             breadth = float(np.clip((c_recent[col] - c_med[col]) / max(denom - c_med[col], 1.0), 0, 1))
             level, flags = self._level(group, float(ratio), float(z), breadth, float(recent_u[col]),
                                        float(c_recent[col] - c_med[col]), float(recent_b[col]))
-            series = [(self.dates[t].date(), float(units[t, col]), float(base_rows[t][col]))
-                      for t in range(max(0, last - SERIES_DAYS + 1), last + 1)]
-            ewma = ewma_latest([float(v) for v in units[max(0, last - EWMA_DAYS + 1):last + 1, col]])
             cells[(pin, group)] = CellStats(
                 pin=pin, group=group, today=float(units[last, col]), baseline=float(base_t[col]),
                 ratio=float(ratio), ratio_raw=float(ratio_raw), z=float(z), breadth=breadth, level=level,
                 recent_units=float(recent_u[col]), recent_baseline=float(recent_b[col]),
                 c_recent=float(c_recent[col]), c_base=float(c_med[col]),
                 started=self.dates[last].date(),
-                flags=flags, series=series, ewma=ewma,
+                flags=flags,
             )
         self._promote_by_comovement(cells)
-        for key, cell in cells.items():
-            if cell.level != "normal":
-                cell.started = self._started(units, base_rows, self._index[key], last)
+        if not levels_only:
+            for key, cell in cells.items():
+                col = self._index[key]
+                cell.series = [(self.dates[t].date(), float(units[t, col]), float(base_rows[t][col]))
+                               for t in range(max(0, last - SERIES_DAYS + 1), last + 1)]
+                cell.ewma = ewma_latest(units[max(0, last - EWMA_DAYS + 1):last + 1, col].tolist())
+                if cell.level != "normal":
+                    cell.started = self._started(units, base_rows, col, last)
         return Snapshot(as_of=self.dates[last].date(), cells=cells, chronic_factor=chronic_factor)
 
     def _promote_by_comovement(self, cells: dict[tuple[str, str], CellStats]) -> None:
@@ -369,13 +376,20 @@ def relevant_cases(group: str, report: dict[str, Any]) -> int:
     return sum(int(report.get(f, 0)) for f in ASHA_FIELDS.get(group, ()))
 
 
+def _needs_check(group: str, report: dict[str, Any]) -> bool:
+    """An uncertain count is neither evidence of a rise nor a verified zero."""
+    unsure = report.get("unsure") or []
+    return (not report.get("households_visited") or "households_visited" in unsure
+            or any(field in unsure for field in ASHA_FIELDS.get(group, ())))
+
+
 def report_delta(group: str, report: dict[str, Any]) -> float:
     """Change in log-odds from one ASHA report for an alert of `group`.
 
     Counts above the household background rate push confidence up; near-zero counts push it down.
     Reports that cannot speak to the group (for example eye infections) change nothing.
     """
-    if group not in ASHA_FIELDS:
+    if group not in ASHA_FIELDS or _needs_check(group, report):
         return 0.0
     households = max(int(report.get("households_visited", 0)), 10)
     expected = households * BACKGROUND_RATE[group]
@@ -415,6 +429,18 @@ def apply_reports(base: float, group: str, reports: list[dict[str, Any]]) -> tup
 
 
 # ------------------------------------------------------------------ alerts
+
+
+def _chronic_reason(factor: float) -> str:
+    """BP and diabetes orders are the yardstick; the factor is clipped, so only the middle of the range is "steady"."""
+    if factor <= T.chronic_clip[0] + 1e-9:
+        return (f"Chronic medicines (BP, diabetes) are not rising here (about {factor:.1f}x or lower), "
+                "so this is not chemists ordering more of everything.")
+    if factor >= 1.1:
+        return (f"Chronic medicines (BP, diabetes) are up about {factor:.1f}x too, so part of this rise may be chemists "
+                "ordering more of everything; the ratio above already allows for that.")
+    return (f"Chronic medicines (BP, diabetes) are steady at about {factor:.1f}x, "
+            "so this is not just chemists ordering more of everything.")
 
 
 def _components(nodes: set[str], neighbours: dict[str, set[str]]) -> list[list[str]]:
@@ -472,6 +498,29 @@ def _x(value: float) -> str:
     return f"{value:.1f}x"
 
 
+def _ratio_reason(cell: CellStats, area: str, factor: float) -> str:
+    """Spell out the headline ratio: which days, against what, and why one day on the chart gives another number.
+
+    The headline is the last RECENT_DAYS days together against the usual for those same days (each day's usual is the
+    weekday-aware median of the 28 days ending a week earlier), then divided by the chronic-medicine factor. The chart
+    plots single days, so today's units over today's usual is a different, noisier figure. Both are true."""
+    def whole(v: float) -> int:
+        return int(v + 0.5)  # halves round up, as the chart's own label does (26.5 reads 27 in both places)
+
+    text = (f"How {_x(cell.ratio)} is worked out: in {area} the last {RECENT_DAYS} days had {whole(cell.recent_units)} units "
+            f"against about {whole(cell.recent_baseline)} usual for those days ({_x(cell.ratio_raw)}).")
+    if factor <= T.chronic_clip[0] + 1e-9:
+        text += (f" Chronic medicines there were below usual over the same days; the allowance for that is capped at "
+                 f"{factor:.1f}x, which gives {_x(cell.ratio)}.")
+    elif abs(factor - 1.0) >= 0.005:
+        text += (f" Chronic medicines there ran at about {factor:.1f}x of usual over the same days, and allowing for "
+                 f"that gives {_x(cell.ratio)}.")
+    if cell.baseline > 0:
+        text += (f" Today alone is {whole(cell.today)} units against about {whole(cell.baseline)} usual "
+                 f"({_x(cell.today / cell.baseline)}), which is the last point on the chart.")
+    return text
+
+
 if TYPE_CHECKING:
     from .extended import ExtendedData
 
@@ -522,12 +571,13 @@ class SignalService:
             self._snapshot = self.engine.snapshot(self._live_counts())
             self._alerts = self._build_alerts(self._snapshot, self.store.list_asha_reports())
             self._record_seen(self._alerts)
-            # Recording a newly shown alert writes to the store; that write must not force another rebuild.
-            self._cache_version = self.store.version if self.store.version != version else version
+            # A concurrent write may have arrived after we read the inputs. Never mark it as processed.
+            # add_alert_seen does not bump the signal version.
+            self._cache_version = version
 
     def _levels_on(self, t: int) -> dict[tuple[str, str], str]:
         if t not in self._day_levels:
-            snap = self.engine.snapshot([], last=t)
+            snap = self.engine.snapshot([], last=t, levels_only=True)
             self._day_levels[t] = {k: c.level for k, c in snap.cells.items()}
         return self._day_levels[t]
 
@@ -661,12 +711,16 @@ class SignalService:
         label = self.ref.group_label(group)
         areas = ", ".join(f"{self.ref.area(p)} ({p})" for p in pins)
         reasons = [
-            f"{label} medicine orders are {_x(ratio)} their normal level across {len(pins)} neighbouring pin code"
-            f"{'s' if len(pins) > 1 else ''}: {areas}.",
+            (f"{label} medicine orders are {_x(ratio)} their normal level in {areas}." if len(pins) == 1 else
+             f"{label} medicine orders are up to {_x(ratio)} their normal level (highest in "
+             f"{self.ref.area(max(cells, key=lambda c: c.ratio).pin)}) across {len(pins)} neighbouring pin codes: "
+             f"{areas}."),
             f"About {round(breadth * 100)}% of the chemists in these pin codes who do not normally order this are "
             f"ordering it now, so it is not one shop (breadth {breadth:.2f}).",
-            f"The rise is statistically strong: robust z-score {z:.1f} (3 or more is unusual).",
+            f"The rise is statistically strong: robust z-score {z:.1f} (2.5 or more is unusual).",
         ]
+        top = max(cells, key=lambda c: c.ratio)  # the headline ratio is this pin code's
+        reasons.insert(1, _ratio_reason(top, self.ref.area(top.pin), snap.chronic_factor.get(top.pin, 1.0)))
         if len(pins) > 1:
             reasons.append(f"Neighbouring pin codes within {NEIGHBOUR_KM:.0f} km are rising together, which points to a shared cause.")
         for rg, rpin, rratio in related_up:
@@ -680,21 +734,21 @@ class SignalService:
         if season:
             reasons.append(realdata.season_reason(season, label))
         factors = [snap.chronic_factor.get(p, 1.0) for p in pins]
-        reasons.append(
-            f"Chronic medicines (BP, diabetes) are steady at about {sum(factors) / len(factors):.1f}x, "
-            "so this is not just chemists ordering more of everything."
-        )
+        reasons.append(_chronic_reason(sum(factors) / len(factors)))
         summaries: list[ReportSummary] = []
         for rep, delta in zip(mine, deltas, strict=True):
             effect = "raised" if delta > 0.2 else "lowered" if delta < -0.2 else "neutral"
             cases = relevant_cases(group, rep)
             where = rep.get("locality", rep.get("locality_id", ""))
-            reasons.append(
-                f"ASHA report from {where}: {cases} relevant case{'s' if cases != 1 else ''} among "
-                f"{rep.get('households_visited', 0)} households "
-                f"(normal is about {max(int(rep.get('households_visited', 0)), 10) * BACKGROUND_RATE.get(group, 0):.1f}); "
-                f"this {effect if effect != 'neutral' else 'did not change'} the confidence."
-            )
+            if _needs_check(group, rep):
+                reasons.append(f"ASHA report from {where} has uncertain counts. Confidence is unchanged until corrected.")
+            else:
+                reasons.append(
+                    f"ASHA report from {where}: {cases} relevant case{'s' if cases != 1 else ''} among "
+                    f"{rep.get('households_visited', 0)} households "
+                    f"(normal is about {max(int(rep.get('households_visited', 0)), 10) * BACKGROUND_RATE.get(group, 0):.1f}); "
+                    f"this {effect if effect != 'neutral' else 'did not change'} the confidence."
+                )
             summaries.append(ReportSummary(
                 report_id=rep["report_id"], delta=delta, locality_id=rep.get("locality_id", ""), locality=str(where),
                 created_at=rep.get("created_at", ""), effect=effect,  # type: ignore[arg-type]
@@ -721,7 +775,10 @@ class SignalService:
             asha_reports=len(mine), reasons=reasons, group_label=label, base_confidence=base,
             pin_details=[PinDetail(pin=c.pin, area=self.ref.area(c.pin), ratio=round(c.ratio, 2),
                                    breadth=round(c.breadth, 2), level=c.level, today=round(c.today, 1),  # type: ignore[arg-type]
-                                   ewma=check)
+                                   ewma=check, window_days=RECENT_DAYS, recent_units=round(c.recent_units, 1),
+                                   recent_baseline=round(c.recent_baseline, 2), ratio_raw=round(c.ratio_raw, 2),
+                                   chronic_factor=round(snap.chronic_factor.get(c.pin, 1.0), 2),
+                                   baseline_today=round(c.baseline, 2))
                          for c, check in zip(cells, checks, strict=True)],
             reports=summaries, z=round(z, 2), ewma=strongest,
             season=SeasonContext(month=season.month, by_month=list(season.by_month), total=season.total,
@@ -767,10 +824,14 @@ class SignalService:
             {"pin": c.pin, "group": c.group, "ratio": round(c.ratio, 2), "breadth": round(c.breadth, 2)}
             for c in snap.cells.values() if "concentrated_volume" in c.flags
         ]
+        # An approved stop reaches an ASHA only through her own pin code (Services.asha_visits), so a locality in a
+        # pin code with no ASHA on the roster would be a visit nobody is asked to make. Those pin codes are left off
+        # the drafted list and named in the alert's blind spots instead.
+        with_asha = {a["pin"] for a in self.ref.asha}
         localities = [
             {"locality_id": x["locality_id"], "pin": x["pin"], "name": x["name"], "landmark": x["landmark"],
              "households": x["households"]}
-            for x in self.ref.localities if x["pin"] in alert.pins
+            for x in self.ref.localities if x["pin"] in alert.pins and x["pin"] in with_asha
         ]
         return {
             "as_of": snap.as_of.isoformat(), "started": alert.started, "group": alert.group,
@@ -783,6 +844,7 @@ class SignalService:
             "chronic_medicine_factor": {p: round(snap.chronic_factor.get(p, 1.0), 2) for p in alert.pins},
             "asha_reports": [r.model_dump() for r in alert.reports],
             "localities": localities,
+            "pins_without_asha": [p for p in alert.pins if p not in with_asha],
         }
 
     # ------------------------------------------------------------------ radar
@@ -823,7 +885,7 @@ class SignalService:
             )
             items.append(RadarItem(
                 pin=pin, area=self.ref.area(pin), group=group, ratio=round(cell.ratio, 2),
-                chemists_affected=int(round(cell.c_recent)), level=cell.level,  # type: ignore[arg-type]
+                chemists_affected=max(0, int(round(cell.c_recent - cell.c_base))), level=cell.level,  # type: ignore[arg-type]
                 group_label=self.ref.group_label(group), alert_id=alert_of.get((pin, group)),
                 skus=[self._radar_sku(s, w, group_qty, reason, pin, cover, asked)
                       for s, w in zip(top, weights, strict=True)],
@@ -843,11 +905,12 @@ class SignalService:
                    cover: dict[str, float], asked: dict[tuple[str, str], dict[str, int]]) -> RadarSku:
         """One radar line. With stock and stock-out data the quantity adds the units already missed and the reason says why."""
         qty = max(1, math.ceil(group_qty * weight))
-        brand = f"{sku.brand} {sku.strength}".strip()
+        brand = display_name(sku)
         days = cover.get(sku.sku_id)
         ask = asked.get((pin, sku.sku_id))
         if days is None and ask is None:
             return RadarSku(sku_id=sku.sku_id, brand=brand, suggested_qty=qty, reason=reason)
+        cover_days = round(days, 1) if days is not None else None
         parts = []
         if days is not None:
             parts.append(f"{days:.0f} days of cover" if days >= 1 else "0 days of cover")
@@ -857,7 +920,7 @@ class SignalService:
             qty += ask["short"]
         lead = ", ".join(parts)
         extra = f" plus {ask['short']} units already missed" if ask and ask["short"] else ""
-        return RadarSku(sku_id=sku.sku_id, brand=brand, suggested_qty=qty,
+        return RadarSku(sku_id=sku.sku_id, brand=brand, suggested_qty=qty, days_of_cover=cover_days,
                         reason=f"{lead[0].upper()}{lead[1:]}. {qty - (ask['short'] if ask else 0)} units cover "
                                f"{self.settings.cover_days} days at today's pace{extra}.")
 

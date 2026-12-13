@@ -87,3 +87,12 @@ describe("helpers", () => {
     expect(safeNext("/login")).toBeNull();
   });
 });
+
+describe("the officer's title", () => {
+  it("is 'ward health officer' in the menu and on what she approves, never 'district officer'", () => {
+    const meera = ACCOUNTS.find((a) => a.name.startsWith("Dr. Meera"));
+    expect(meera?.roleLabel).toBe("Ward health officer");
+    expect(meera?.approverLabel).toBe("Dr. Meera (ward health officer)");
+    expect(JSON.stringify(ACCOUNTS)).not.toMatch(/district/i);
+  });
+});

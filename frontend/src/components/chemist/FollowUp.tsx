@@ -21,7 +21,7 @@ interface Props {
   lang: string;
   distributorName: string;
   /** Opens the distributor inbox on this message (the original order, or the after-billing mini-order). */
-  onOpenInbox: (messageId: string) => void;
+  onOpenInbox?: (messageId: string) => void;
 }
 
 const LISTEN_NOTE: Record<string, string> = {
@@ -335,10 +335,12 @@ export function FollowUp({ chemistId, lang, distributorName, onOpenInbox }: Prop
 
             {done && (
               <div className="flex flex-wrap items-center justify-between gap-3" data-testid="followup-done">
-                <span className="stamp stamp-press text-stamp">{done.after_billing ? "Sent" : "Added"}</span>
-                <Button variant="secondary" onClick={() => onOpenInbox(done.after_billing ? done.message_id : done.order_message_id)}>
-                  See it at the distributor
-                </Button>
+                <span className="stamp stamp-press text-normal">{done.after_billing ? "Sent" : "Added"}</span>
+                {onOpenInbox && (
+                  <Button variant="secondary" onClick={() => onOpenInbox(done.after_billing ? done.message_id : done.order_message_id)}>
+                    See it at the distributor
+                  </Button>
+                )}
               </div>
             )}
           </div>

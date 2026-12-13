@@ -18,6 +18,7 @@ from typing import Any
 
 import pandas as pd
 
+from .catalogue import display_name
 from .config import MANUAL_MIN_PER_10_LINES, REVIEW_MIN_PER_10_LINES, Settings
 
 log = logging.getLogger("earlyrx.extended")
@@ -187,7 +188,7 @@ class ExtendedData:
             sku = catalogue.get(sku_id)
             if sku is None:
                 return None
-            return agg.setdefault(sku_id, {"sku_id": sku_id, "brand": f"{sku.brand} {sku.strength}".strip(),
+            return agg.setdefault(sku_id, {"sku_id": sku_id, "brand": display_name(sku),
                                            "group": sku.group, "pins": set(), "chemist_ids": set(), "qty_wanted": 0})
 
         sel = self._not_available(days)
@@ -218,11 +219,14 @@ class ExtendedData:
         return out, note
 
     def cover_by_sku(self) -> dict[str, float]:
-        """Days of cover at the distributor on the last day of data, per SKU."""
+        """Use the latest distributor snapshot available by the replay date."""
         frame = self.frame("distributor_stock")
         if frame is None or not len(frame):
             return {}
-        last = frame[frame["date"] == frame["date"].max()]
+        eligible = frame["date"][frame["date"] <= self.as_of.isoformat()]
+        if eligible.empty:
+            return {}
+        last = frame[frame["date"] == eligible.max()]
         return {str(r.sku_id): float(r.days_of_cover) for r in last.itertuples()}
 
     def asked_by_sku_pin(self, days: int, live: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, int]]:
@@ -260,8 +264,8 @@ class ExtendedData:
                 sel = sel[sel["pin"].astype(str) == pin]
             for rec in sel.to_dict("records"):
                 add(str(rec["date"])[:10], rec)
-        # A report filed in the app is filed "today", and the demo's today is the last day of data. Its clock date is
-        # days or weeks later, which would leave a run of empty days before it on the chart.
+        # Live visits count as today on the simulated timeline, just like live orders and blind spots.
+        # Their real timestamps are still used to measure response time.
         for report in live:
             if pin and str(report.get("pin")) != pin:
                 continue

@@ -6,6 +6,7 @@ import {
   splitKey,
   splitOverCreditReply,
   splitSentReply,
+  stockOutSentence,
   unmatchedLines,
   wantsSplit,
   worthOffering,
@@ -57,11 +58,40 @@ describe("splitItems", () => {
   });
 });
 
+describe("splitItems with a line the slip holds", () => {
+  const peti = "A carton (peti, case) was said: check how many boxes that is.";
+  const held = (sku_id: string, qty: number, raw_text: string): OrderLine => ({ ...line(sku_id, qty), raw_text, status: "uncertain", confidence: 0.75, reason: peti });
+
+  it("carries the hold, its reason and the chemist's words to the split", () => {
+    // "Dolo 650 das patta, Pan 40 ek peti, ORS pachaas": the slip holds Pan 40 for the clerk.
+    const items = splitItems([line("DOLO", 10), held("PAN", 1, "pan 40"), line("ORS", 50)]);
+    expect(items).toEqual([
+      { sku_id: "DOLO", qty: 10 },
+      { sku_id: "PAN", qty: 1, status: "uncertain", reason: peti, raw_text: "pan 40" },
+      { sku_id: "ORS", qty: 50 },
+    ]);
+    // The plan is by item and count only, so a hold never refetches or changes it.
+    expect(splitKey(items)).toBe("DOLO:10|PAN:1|ORS:50");
+  });
+  it("holds the whole item when any of its lines is held", () => {
+    expect(splitItems([line("PAN", 2), held("PAN", 1, "pan 40 ek peti")])).toEqual([
+      { sku_id: "PAN", qty: 3, status: "uncertain", reason: peti, raw_text: "pan 40 ek peti" },
+    ]);
+  });
+  it("sends a certain slip exactly as before, with no hold fields", () => {
+    const items = splitItems([line("DOLO", 10), line("ORS", 50)]);
+    expect(JSON.stringify(items)).toBe('[{"sku_id":"DOLO","qty":10},{"sku_id":"ORS","qty":50}]');
+  });
+});
+
 describe("worthOffering", () => {
   const two = [{}, {}] as SplitPlan["parts"];
   it("offers a split for stock or a real saving", () => {
     expect(worthOffering(plan({ split: true, parts: two, lines_moved_for_stock: 1 }))).toBe(true);
     expect(worthOffering(plan({ split: true, parts: two, saving_rs: 80 }))).toBe(true);
+  });
+  it("offers it when the whole order has to go to one other distributor", () => {
+    expect(worthOffering(plan({ split: true, parts: [{}] as SplitPlan["parts"], lines_moved_for_stock: 3 }))).toBe(true);
   });
   it("stays quiet otherwise", () => {
     expect(worthOffering(null)).toBe(false);
@@ -103,5 +133,26 @@ describe("review fixes", () => {
   });
   it("says why an over-credit split wasn't sent (#7)", () => {
     expect(splitOverCreditReply("en", ["Om"])).toBe("That goes over your credit room at Om, so I haven't sent the split.");
+  });
+});
+
+describe("stockOutSentence", () => {
+  const line = (brand: string, why: string) => ({ sku_id: "S", brand, unit: "strip", qty: 1, price_rs: 1, amount_rs: 1, why });
+  const part = (short_name: string, lines: ReturnType<typeof line>[]) =>
+    ({ distributor_id: short_name, name: short_name, short_name, delivers: "", lines, total_rs: 0, credit_room_rs: 0, over_credit: false, simulated: true });
+  const plan = (parts: ReturnType<typeof part>[], unfilled: ReturnType<typeof line>[] = []): SplitPlan =>
+    ({ parts, unfilled, saving_rs: 0, split: true, lines_moved_for_stock: 1, note: "" });
+  it("names what the usual distributor is out of and who has it, in each language", () => {
+    const p = plan([part("Sai Krupa", [line("Dolo 650", "")]), part("Mehta", [line("ORS Sachet", "Sai Krupa is out of stock.")])]);
+    expect(stockOutSentence("hi", p)).toBe("Aapke usual distributor ke paas ORS Sachet stock mein nahi hai; Mehta ke paas hai.");
+    expect(stockOutSentence("en", p)).toBe("Your usual distributor is out of ORS Sachet; Mehta has it.");
+    expect(stockOutSentence("mr", p)).toContain("ORS Sachet स्टॉकमध्ये नाही; Mehta कडे आहे.");
+  });
+  it("says nothing when the usual distributor can fill everything, even if a line moved for price", () => {
+    expect(stockOutSentence("hi", plan([part("Sai Krupa", [line("Dolo 650", "")]), part("Om", [line("Pan 40", "₹4 a strip less a strip than Sai Krupa.")])]))).toBe("");
+  });
+  it("covers a part-filled line and one nobody has", () => {
+    const p = plan([part("Mehta", [line("Zinc", "Sai Krupa has only 4 strip.")])], [line("Sporlac", "None of your distributors has it in stock.")]);
+    expect(stockOutSentence("en", p)).toBe("Your usual distributor is short of Zinc; Mehta can send the rest. None of your distributors has Sporlac in stock.");
   });
 });

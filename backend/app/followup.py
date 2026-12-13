@@ -25,16 +25,63 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from .catalogue import Catalogue, normalise
 from .errors import BadRequest, NotFound
-from .models import MAX_LINE_QTY, MAX_RAW_TEXT, OrderLine, ParsedOrder
+from .models import OrderLine, ParsedOrder
 from .parsing import parse_order
-from .readback import count_words, number_words
+from .ratelimit import client_ip
 from .spoken import norm, number_word
 from .store import new_id
+
+# The limits OrderLine itself enforces (qty le=10000, raw_text max_length=200), named here for the add-on lines.
+MAX_LINE_QTY = 10000
+MAX_RAW_TEXT = 200
+
+# Counts as words, for the read-back of a change. Private copies of the two helpers the 1 Dec build kept in
+# readback.py, which this build does not have.
+_HI = {1: "ek", 2: "do", 3: "teen", 4: "chaar", 5: "paanch", 6: "chhe", 7: "saat", 8: "aath", 9: "nau", 10: "das",
+       11: "gyaarah", 12: "baarah", 13: "terah", 14: "chaudah", 15: "pandrah", 16: "solah", 17: "satrah",
+       18: "athaarah", 19: "unnees", 20: "bees", 24: "chaubees", 25: "pachchees", 30: "tees", 40: "chaalees",
+       50: "pachaas", 60: "saath", 70: "sattar", 80: "assi", 90: "nabbe", 100: "sau"}
+_MR = {1: "एक", 2: "दोन", 3: "तीन", 4: "चार", 5: "पाच", 6: "सहा", 7: "सात", 8: "आठ", 9: "नऊ", 10: "दहा",
+       11: "अकरा", 12: "बारा", 13: "तेरा", 14: "चौदा", 15: "पंधरा", 16: "सोळा", 17: "सतरा", 18: "अठरा",
+       19: "एकोणीस", 20: "वीस", 24: "चोवीस", 25: "पंचवीस", 30: "तीस", 40: "चाळीस", 50: "पन्नास", 60: "साठ",
+       70: "सत्तर", 80: "ऐंशी", 90: "नव्वद", 100: "शंभर"}
+_EN = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten",
+       11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen", 16: "sixteen", 17: "seventeen",
+       18: "eighteen", 19: "nineteen", 20: "twenty", 25: "twenty five", 30: "thirty", 40: "forty", 50: "fifty",
+       60: "sixty", 70: "seventy", 80: "eighty", 90: "ninety", 100: "hundred"}
+_WORDS = {"hi": _HI, "mr": _MR, "en": _EN}
+
+# (one, many) per unit and language
+_UNITS: dict[str, dict[str, tuple[str, str]]] = {
+    "hi": {"strip": ("patta", "patte"), "box": ("dabba", "dabbe"), "bottle": ("botal", "botal"),
+           "sachet": ("packet", "packet"), "tube": ("tube", "tube"), "vial": ("vial", "vial")},
+    "mr": {"strip": ("पट्टी", "पट्ट्या"), "box": ("डबा", "डबे"), "bottle": ("बाटली", "बाटल्या"),
+           "sachet": ("पाकीट", "पाकिटे"), "tube": ("ट्यूब", "ट्यूब"), "vial": ("व्हायल", "व्हायल")},
+    "en": {"strip": ("strip", "strips"), "box": ("box", "boxes"), "bottle": ("bottle", "bottles"),
+           "sachet": ("sachet", "sachets"), "tube": ("tube", "tubes"), "vial": ("vial", "vials")},
+}
+
+
+def number_words(n: int, lang: str = "hi") -> str:
+    """1 to 100 as words in the chemist's language; anything else stays as digits."""
+    words = _WORDS.get(lang, _HI)
+    if n in words:
+        return words[n]
+    if lang == "en" and 20 < n < 100 and n % 10 and (n - n % 10) in words:
+        return f"{words[n - n % 10]} {words[n % 10]}"
+    return str(n)
+
+
+def count_words(qty: int, unit: str | None, lang: str = "hi") -> str:
+    """'das patte', 'दहा पट्ट्या', 'ten strips'."""
+    one, many = _UNITS.get(lang, _UNITS["hi"]).get(unit or "", (unit or "", unit or ""))
+    label = one if qty == 1 else many
+    return f"{number_words(qty, lang)} {label}".strip()
 
 Lang = Literal["hi", "mr", "en"]
 Intent = Literal["addon", "status", "unclear"]
@@ -757,14 +804,26 @@ def apply(ctx: Any, req: ApplyRequest) -> ApplyResult:
 router = APIRouter(prefix="/followup", tags=["orders"])
 
 
-@router.post("/understand", response_model=FollowUpResult)
+def _throttle(request: Request) -> None:
+    """The same per-IP window api.py puts on /chemist/send (api.py imports this module, so it is restated here)."""
+    c = request.app.state.ctx
+    c.limiter.check(client_ip(request))
+
+
+def _throttle_if_live(request: Request) -> None:
+    """As for the other voice turns: offline the reading is cheap rules; with a key it can spend Gemini money."""
+    if not request.app.state.ctx.gemini.offline:
+        _throttle(request)
+
+
+@router.post("/understand", response_model=FollowUpResult, dependencies=[Depends(_throttle_if_live)])
 def followup_understand(request: Request, body: FollowUpRequest) -> FollowUpResult:
     """What the chemist said after sending: a status question (answered from the real order state) or a change
     (read back and waiting for "haan"). Nothing is stored."""
     return understand(request.app.state.ctx, body)
 
 
-@router.post("/apply", response_model=ApplyResult)
+@router.post("/apply", response_model=ApplyResult, dependencies=[Depends(_throttle)])
 def followup_apply(request: Request, body: ApplyRequest) -> ApplyResult:
     """Store a change the chemist confirmed. Before billing it shows on the original order; after billing it is a
     linked small order flagged 'added after billing'."""

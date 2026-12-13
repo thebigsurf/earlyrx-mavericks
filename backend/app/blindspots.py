@@ -5,7 +5,8 @@
 - ASHAs covering the area with no visit report for 2 or more days, and pin codes with no ASHA on the roster.
 
 Uses the per-shop order log and ASHA report log in data/extended (simulated) plus live orders and reports from the app,
-which count as today.
+which count as today. The idea of listing silent reporters beside an alert is borrowed from community surveillance
+tools; the code is ours.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ def _median_gap(days: list[date]) -> float | None:
 
 def blind_spots(pins: list[str], as_of: date, ref: Any, orders: pd.DataFrame | None, asha_reports: pd.DataFrame | None,
                 live_orders: list[dict[str, Any]], live_reports: list[dict[str, Any]]) -> BlindSpots:
-    since = as_of - timedelta(days=LOOKBACK_DAYS)
+    since = as_of - timedelta(days=LOOKBACK_DAYS - 1)  # both endpoints are inclusive
     order_days = _last_by(orders, "chemist_id", "received_at", since, as_of)
     report_days = _last_by(asha_reports, "asha_id", "date", since, as_of)
     live_shops = {str(o.get("chemist_id")) for o in live_orders}
@@ -86,7 +87,8 @@ def blind_spots(pins: list[str], as_of: date, ref: Any, orders: pd.DataFrame | N
                                    why=f"No visit report for {quiet} days." if quiet is not None
                                    else f"No visit report in the last {LOOKBACK_DAYS} days."))
     uncovered = [BlindSpot(kind="no_asha", id=p, name=ref.area(p), pin=p, area=ref.area(p),
-                           why="No ASHA on the roster for this pin code, so nobody can check on the ground.")
+                           why="No ASHA on the roster for this pin code, so nobody can check on the ground and the drafted "
+                               "ASHA visit list has no stops here.")
                  for p in pins if p not in covered]
 
     shops_total = sum(1 for c in ref.chemists if c["pin"] in pinset)

@@ -43,7 +43,8 @@ export function applySwap(lines: OrderLine[], s: SwapLine): { lines: OrderLine[]
           brand: s.to_brand,
           group: s.to_group,
           qty: s.to_qty || l.qty,
-          status: "matched" as const,
+          // A count nobody said is still unsaid after a swap: the line stays held, as the server keeps it.
+          status: /Quantity was not stated/.test(l.reason ?? "") ? l.status : ("matched" as const),
           chemist_answer: answer,
         }
       : l,

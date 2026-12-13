@@ -3,13 +3,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The hidden attribute must win over a display utility ("flex", "grid") on the same element. */
+[hidden] {
+  display: none !important;
+}
+
 @layer base {
-  /* Confirmation ink: the violet stamp, lifted in dark mode so it still reads on dark paper. */
-  :root { --stamp-ink: var(--stamp); }
-  :root[data-theme="dark"] { --stamp-ink: color-mix(in srgb, var(--stamp) 45%, #ffffff); }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --stamp-ink: color-mix(in srgb, var(--stamp) 45%, #ffffff); }
-  }
   html { background: var(--bg); color-scheme: light dark; }
   :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }
@@ -35,8 +34,6 @@
     box-shadow: 0 0 0 5px var(--focus-halo);
     border-radius: inherit;
   }
-  /* The shell moves focus to <main> on every route change so screen readers land on the new page; that is not a control, so it draws no ring. */
-  #main:focus-visible { outline: none; box-shadow: none; }
   button { font: inherit; cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   input, select, textarea { font: inherit; color: inherit; }
@@ -47,12 +44,12 @@
   .card-link { @apply card transition-[border-color,box-shadow] duration-200 hover:border-accent hover:shadow-2; }
   /* status drawn as a rubber-stamp impression: ruled outline, condensed capitals */
   .badge {
-    @apply inline-flex items-center gap-1 rounded-[4px] border-[1.5px] border-current px-1.5 pt-[3px] pb-[1px] text-[0.875rem] font-semibold leading-none;
-    font-family: var(--font-body);
-    letter-spacing: 0.01em;
+    @apply inline-flex items-center gap-1 rounded-[4px] border-[1.5px] border-current px-1.5 pt-[3px] pb-[1px] text-[0.8125rem] font-semibold uppercase leading-none;
+    font-family: var(--font-display);
+    letter-spacing: 0.06em;
   }
   .mono { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
-  .label-xs { @apply text-[0.8125rem] font-semibold uppercase text-muted; font-family: var(--font-body); letter-spacing: 0.06em; }
+  .label-xs { @apply text-[0.8125rem] font-semibold uppercase text-muted; font-family: var(--font-display); letter-spacing: 0.08em; }
   .input { @apply w-full min-h-11 rounded-md border border-borderStrong bg-surface px-3 text-text placeholder:text-muted aria-[invalid=true]:border-alert; }
   .skeleton { @apply bg-sunken rounded-md animate-skeleton motion-reduce:animate-none; }
   .panel-info { @apply bg-accentSoft border border-accent rounded-md p-4; }
@@ -98,7 +95,7 @@
   100% { opacity: 1; transform: rotate(-6deg) scale(1); }
 }
 
-/* Voice states. One mic, five inks: ink-blue waits, red records, dashed ink-blue reads, blue-black speaks,
+/* Voice states. One mic, five inks: violet waits, red records, dashed violet reads, blue-black speaks,
    green waits for "haan". The ring carries the state so the icon never has to change colour alone. */
 .voice-mic {
   position: relative;
@@ -124,12 +121,12 @@
   border: 2px solid transparent;
   pointer-events: none;
 }
-.voice-mic[data-phase="listening"] { background: var(--alert); color: #fff; }
+.voice-mic[data-phase="listening"] { background: var(--alert); color: var(--on-alert); }
 .voice-mic[data-phase="listening"] .voice-mic__ring { border-color: var(--alert); animation: voiceRipple 1.4s var(--ease-out) infinite; }
 .voice-mic[data-phase="thinking"] .voice-mic__ring { border: 2px dashed var(--accent); animation: voiceTurn 2.4s linear infinite; }
 .voice-mic[data-phase="speaking"] { background: var(--text); color: var(--surface); }
 .voice-mic[data-phase="speaking"] .voice-mic__ring { border-color: var(--text); animation: voiceRipple 1.8s var(--ease-out) infinite; }
-.voice-mic[data-phase="confirm"] { background: var(--normal); color: #fff; }
+.voice-mic[data-phase="confirm"] { background: var(--normal); color: var(--on-alert); }
 .voice-mic[data-phase="confirm"] .voice-mic__ring { border: 3px double var(--normal); }
 .voice-mic[data-phase="answer"] .voice-mic__ring { border: 3px double var(--watch); }
 .voice-state { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.02em; }
@@ -154,4 +151,66 @@
 /* Phone: the chemist's mic sits in the bottom dock, still well over the 44px floor. */
 @media (max-width: 767px) {
   .voice-mic--hero { width: 5rem; height: 5rem; }
+}
+
+/* ───────────────────────────── Landing motion ─────────────────────────────
+   Used only by src/pages/Landing.tsx and src/components/landing/Motion.tsx.
+   Everything here moves opacity and transform only, and the block at the end
+   switches all of it off under prefers-reduced-motion. A block is hidden only
+   when JS has set data-reveal="hidden" (it was below the fold), so without JS
+   the page is simply visible. */
+
+/* Scroll reveal: one block, or the direct children of a grid or list in turn. */
+.lm-reveal,
+.lm-stagger > * { transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out); }
+.lm-reveal[data-reveal="hidden"],
+.lm-stagger[data-reveal="hidden"] > * { opacity: 0; transform: translateY(14px); transition: none; }
+.lm-stagger > *:nth-child(2) { transition-delay: 70ms; }
+.lm-stagger > *:nth-child(3) { transition-delay: 140ms; }
+.lm-stagger > *:nth-child(4) { transition-delay: 210ms; }
+.lm-stagger > *:nth-child(5) { transition-delay: 280ms; }
+.lm-stagger > *:nth-child(6) { transition-delay: 350ms; }
+.lm-stagger > *:nth-child(n + 7) { transition-delay: 420ms; }
+
+/* A line that draws left to right when its revealed ancestor appears: connectors and heading underlines. */
+.lm-draw { transform-origin: left center; transition: transform 700ms var(--ease-out) 250ms; }
+[data-reveal="hidden"] .lm-draw { transform: scaleX(0); transition: none; }
+
+/* Count-up: the final value keeps the space, the running value sits on top of it. */
+.lm-count { position: relative; display: inline-block; }
+.lm-count__live { position: absolute; left: 0; top: 0; white-space: nowrap; }
+
+/* Cards rise 2px under a pointer. Decoration only: nothing is revealed by it. */
+.lm-lift { transition: transform 200ms var(--ease-out); }
+@media (hover: hover) { .lm-lift:hover { transform: translateY(-2px); } }
+
+/* Hero slip that plays itself. Every part stays mounted; data-on only changes opacity and transform. */
+.lm-word, .lm-line, .lm-tag, .lm-pill, .lm-hl { transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out); }
+.lm-word[data-on="false"], .lm-tag[data-on="false"], .lm-pill[data-on="false"], .lm-hl[data-on="false"] { opacity: 0; }
+.lm-line[data-on="false"] { opacity: 0; transform: translateY(6px); }
+.lm-pill[data-on="false"] { transform: translateY(4px); }
+.lm-stamp { transition: opacity 180ms var(--ease-out), transform 380ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+.lm-stamp[data-on="false"] { opacity: 0; transform: scale(1.4) rotate(5deg); transition: opacity 200ms var(--ease-out); }
+.lm-bars { display: inline-flex; align-items: center; gap: 2px; height: 14px; }
+.lm-bars > span { width: 3px; height: 14px; border-radius: 2px; background: currentColor; transform: scaleY(0.3); animation: lmBar 900ms ease-in-out infinite; }
+.lm-bars > span:nth-child(2) { animation-delay: -150ms; }
+.lm-bars > span:nth-child(3) { animation-delay: -420ms; }
+.lm-bars > span:nth-child(4) { animation-delay: -640ms; }
+.lm-bars > span:nth-child(5) { animation-delay: -300ms; }
+@keyframes lmBar { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+
+/* A slow glow drifting behind the hero. */
+.lm-glow {
+  position: absolute; left: 45%; top: -30%; width: 60rem; height: 60rem; border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(201 189 251 / 0.2), rgb(201 189 251 / 0.06) 55%, transparent 75%);
+  animation: lmDrift 16s ease-in-out infinite alternate;
+}
+@keyframes lmDrift { from { transform: translate3d(-8%, 4%, 0) scale(1); } to { transform: translate3d(6%, -4%, 0) scale(1.12); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-reveal, .lm-stagger > *, .lm-draw, .lm-word, .lm-line, .lm-tag, .lm-stamp, .lm-lift {
+    opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important;
+  }
+  .lm-pill, .lm-hl { opacity: 0 !important; transition: none !important; }
+  .lm-bars > span, .lm-glow { animation: none !important; }
 }

@@ -268,3 +268,18 @@ def test_counter_api_round_trip(client):
 def test_cards_refuse_unanswered_lines(client):
     lines = client.post("/api/counter/parse", json={"text": "Cetzine raat ko"}).json()["lines"]
     assert client.post("/api/counter/cards", json={"lines": lines}).status_code == 400
+
+
+def test_counter_routes_refuse_oversized_input(client):
+    """These routes need no sign-in, so a line, a guess or a list far beyond a prescription is refused, not matched."""
+    line = client.post("/api/counter/parse", json={"text": "Augmentin 625 subah shaam khane ke baad paanch din"}).json()["lines"][0]
+    huge = {**line, "name": "a" * 20000}
+    assert client.post("/api/counter/cards", json={"lines": [huge]}).status_code == 400
+    assert client.post("/api/counter/hear", json={"lines": [huge], "index": 0, "said": "subah shaam"}).status_code == 400
+    assert client.post("/api/counter/answer", json={"line": huge, "field": "days", "value": "5"}).status_code == 400
+    assert client.post("/api/patient/ask", json={"lines": [huge], "question": "kab leni hai"}).status_code == 400
+    assert client.post("/api/counter/hear", json={"lines": [line], "index": 0, "said": "subah shaam",
+                                                  "alternatives": ["x" * 601]}).status_code == 422
+    assert client.post("/api/counter/hear", json={"lines": [line] * 51, "index": 0, "said": "subah shaam"}).status_code == 422
+    assert client.post("/api/counter/hear", json={"lines": [line], "index": 0, "said": "subah shaam",
+                                                  "alternatives": ["subah aur shaam"]}).status_code == 200

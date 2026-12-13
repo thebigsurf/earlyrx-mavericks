@@ -4,10 +4,10 @@
 # The Gemini key is read from .env and sent to Secret Manager over stdin; it is never printed or written elsewhere.
 set -euo pipefail
 
-PROJECT="${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT to your Google Cloud project id}"
+PROJECT="${GOOGLE_CLOUD_PROJECT:-firstsign-buildathon}"
 REGION="${GOOGLE_CLOUD_REGION:-asia-south1}"
-SERVICE="earlyrx"
-REPO="earlyrx"
+SERVICE="firstsign"
+REPO="firstsign"
 SECRET="gemini-api-key"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}/${SERVICE}:latest"
@@ -65,7 +65,7 @@ g run deploy "$SERVICE" \
   --cpu 1 \
   --timeout 300 \
   --set-secrets "GEMINI_API_KEY=${SECRET}:latest" \
-  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT},GOOGLE_CLOUD_REGION=${REGION},ALLOW_DEMO_RESET=0,RATE_LIMIT_PER_MIN=60"
+  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT},GOOGLE_CLOUD_REGION=${REGION},ALLOW_DEMO_RESET=0,RATE_LIMIT_PER_MIN=120"
 
 URL="$(g run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"
 echo "Live URL: $URL"

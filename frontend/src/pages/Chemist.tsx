@@ -1,37 +1,42 @@
-import { CheckCheck, ChevronDown, Image as ImageIcon, Mic, Send, Square, TriangleAlert, Wrench, X } from "lucide-react";
+import { CheckCheck, Image as ImageIcon, Mic, Send, Square, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../lib/AuthContext";
+import { BackOfficeTabs, isBackOfficeTab, type BackOfficeTab } from "../components/chemist/BackOfficeTabs";
 import { ExpirySlip } from "../components/chemist/ExpirySlip";
+import { FollowUp } from "../components/chemist/FollowUp";
 import { LedgerSlip } from "../components/chemist/LedgerSlip";
 import { RefillSlip } from "../components/chemist/RefillSlip";
 import { ReorderSlip } from "../components/chemist/ReorderSlip";
-import { SpeakOrder } from "../components/SpeakOrder";
-import { FollowUp } from "../components/chemist/FollowUp";
-import { FollowUpPhoto } from "../components/chemist/FollowUpPhoto";
+import { WhatsAppChat } from "../components/chemist/WhatsAppChat";
+import { heardLines, SpeakOrder, splitRefused } from "../components/SpeakOrder";
 import { Button } from "../components/ui/Button";
 import { mmss, useRecorder, type RecordedAudio } from "../components/ui/Recorder";
 import { useToast } from "../components/ui/Toast";
 import { baseName, pickSamples, type Sample } from "../lib/chemistSamples";
-import { cx, fmtTime, langName, readStored, writeStored } from "../lib/format";
+import { cx, fmtDate, fmtTime, langName, readStored, writeStored } from "../lib/format";
 import { toApiError, useAsync, useDocumentTitle } from "../lib/hooks";
+import { TOOL_EVENT, TOOL_TAB, type ToolDetail } from "../lib/route";
 import { useRefData } from "../lib/refdata";
-import type { ChemistSendResult, Clarification, SplitItem, SplitSent } from "../types";
+import type { Clarification, HeardLine, Lang, SplitItem, SplitSent } from "../types";
 
 const CHEMIST_KEY = "earlyrx.chemist";
+const TAB_KEY = "earlyrx.chemist.tab";
+/** Unity Medical, the chemist seat's own shop and the one the demo script uses: where an any-shop seat starts. */
+const DEMO_SHOP = "CH020";
 
 type Draft = { kind: "audio"; blob: Blob; name: string; seconds: number; url: string } | { kind: "image"; blob: Blob; name: string; url: string };
 
 interface Bubble {
   key: string;
+  chemistId: string;
   kind: "text" | "audio" | "image";
   text?: string;
   url?: string;
   at: string;
   state: "sending" | "sent" | "failed";
   messageId?: string;
-  warning?: string;
   retry?: () => void;
 }
 
@@ -41,6 +46,7 @@ interface Payload {
   fileName?: string;
   text?: string;
   clarifications?: Clarification[];
+  heard?: HeardLine[];
 }
 
 function BubbleView({ b }: { b: Bubble }) {
@@ -50,7 +56,6 @@ function BubbleView({ b }: { b: Bubble }) {
         {b.kind === "text" && <p className="m-0 whitespace-pre-wrap break-words">{b.text}</p>}
         {b.kind === "audio" && b.url && <audio controls src={b.url} className="h-10 w-56 max-w-full" aria-label="Your voice note" />}
         {b.kind === "image" && b.url && <img src={b.url} alt="Photo of your handwritten list" className="max-h-48 rounded-md" />}
-        {b.warning && <p className="m-0 mt-1 text-sm text-watch">{b.warning}</p>}
         <p className="m-0 mt-1 flex items-center justify-end gap-1 text-xs text-muted">
           {fmtTime(b.at)}
           {b.state === "sent" && (
@@ -62,7 +67,7 @@ function BubbleView({ b }: { b: Bubble }) {
           {b.state === "sending" && <span>Sending...</span>}
           {b.state === "failed" && (
             <span className="inline-flex items-center gap-1 font-semibold text-alert">
-              <TriangleAlert size={14} aria-hidden="true" /> Not sent
+              <TriangleAlert size={14} aria-hidden="true" /> Delivery unconfirmed
               {b.retry && (
                 <button type="button" onClick={b.retry} className="ml-1 min-h-8 underline">
                   Try again
@@ -88,20 +93,29 @@ export function Chemist() {
   const toast = useToast();
   const navigate = useNavigate();
   const { user } = useAuth();
-  // A chemist, and the demo seat, order as their own shop: no shop picker on the hero screen.
-  const fixedChemist = user?.chemistId;
-  const [chemistId, setChemistId] = useState<string>(() => fixedChemist ?? readStored(CHEMIST_KEY) ?? user?.chemistId ?? "");
+  const canOpenInbox = !!user?.workspaces.includes("distributor");
+  const fixedChemist = user?.roleId === "chemist" ? user.chemistId : undefined;
+  const [chemistId, setChemistId] = useState<string>(() => fixedChemist ?? readStored(CHEMIST_KEY) ?? "");
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [busy, setBusy] = useState(false);
+  /** Goes up with each order sent, so the reorder list is fetched again and stops suggesting what was just ordered. */
+  const [sentCount, setSentCount] = useState(0);
   const urls = useRef<string[]>([]);
   const logRef = useRef<HTMLUListElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const chemist = chemistById(chemistId) ?? chemists[0];
+  const chemist = chemistById(chemistId) ?? chemistById(DEMO_SHOP) ?? chemists[0];
   const effectiveId = chemist?.chemist_id ?? "";
+  const shopBubbles = bubbles.filter((b) => b.chemistId === effectiveId);
   const distName = distributor?.name?.replace(/ Distributors$/, "") ?? "Sai Krupa Pharma";
+  // The language picked on the speak card is the one the udhaar book and refills listen in too. A new shop starts
+  // in its own language.
+  const shopLang: Lang = chemist?.language === "mr" || chemist?.language === "en" ? chemist.language : "hi";
+  const [langPick, setLangPick] = useState<{ shop: string; lang: Lang } | null>(null);
+  const micLang: Lang = langPick?.shop === effectiveId ? langPick.lang : shopLang;
+  const setMicLang = useCallback((lang: Lang) => setLangPick({ shop: effectiveId, lang }), [effectiveId]);
 
   const inbox = useAsync((s) => api.inbox(s), []);
   const samples = useMemo(
@@ -109,7 +123,6 @@ export function Chemist() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [inbox.data, chemists],
   );
-  const photoSample = samples.find((s) => s.kind === "image") ?? null;
 
   useEffect(
     () => () => {
@@ -139,12 +152,17 @@ export function Chemist() {
   const rec = useRecorder(60, onRecorded);
 
   const choose = (id: string): void => {
+    if (id !== effectiveId) {
+      rec.reset();
+      setText("");
+      if (fileRef.current) fileRef.current.value = "";
+    }
     setChemistId(id);
     writeStored(CHEMIST_KEY, id);
   };
 
   const deliver = useCallback(
-    async (key: string, payload: Payload): Promise<ChemistSendResult | null> => {
+    async (key: string, payload: Payload): Promise<boolean> => {
       setBubbles((cur) => cur.map((b) => (b.key === key ? { ...b, state: "sending", retry: undefined } : b)));
       try {
         const res = await api.chemistSend({
@@ -153,43 +171,58 @@ export function Chemist() {
           fileName: payload.fileName,
           text: payload.text,
           clarifications: payload.clarifications,
+          heard: payload.heard,
+          // The bubble's key stays the same on "Try again", so a send whose answer was lost is not ordered twice.
+          sendKey: key,
         });
-        setBubbles((cur) => cur.map((b) => (b.key === key ? { ...b, state: "sent", messageId: res.message_id, warning: res.warning, retry: undefined } : b)));
-        // No toast: the slip is stamped "Sent" and carries its own "See it at the distributor" button.
-        return res;
+        setBubbles((cur) => cur.map((b) => (b.key === key ? { ...b, state: "sent", messageId: res.message_id, retry: undefined } : b)));
+        setSentCount((n) => n + 1);
+        const again = res.status === "already_sent";
+        toast.show(
+          "success",
+          again ? "Already sent. It reached the distributor once; nothing was ordered twice." : "Sent. It is now in the distributor's inbox.",
+          canOpenInbox ? { label: "Open the inbox", onClick: () => navigate(`/distributor/inbox?msg=${encodeURIComponent(res.message_id)}`) } : undefined,
+        );
+        return true;
       } catch (err) {
-        const retry = (): void => void deliver(key, payload);
+        // Voice retries live on the editable slip. A stale bubble must never re-send an earlier revision.
+        const retry = payload.heard ? undefined : (): void => void deliver(key, payload);
         setBubbles((cur) => cur.map((b) => (b.key === key ? { ...b, state: "failed", retry } : b)));
         toast.show("error", `Could not send. ${toApiError(err).message}`);
-        return null;
+        return false;
       }
     },
-    [toast],
+    [navigate, toast, canOpenInbox],
   );
 
-  const send = async (kind: Bubble["kind"], payload: Payload, url?: string): Promise<ChemistSendResult | null> => {
-    const key = `b${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
-    setBubbles((cur) => [...cur, { key, kind, text: payload.text, url, at: new Date().toISOString(), state: "sending" }]);
+  const send = async (kind: Bubble["kind"], payload: Payload, url?: string, sendKey?: string): Promise<boolean> => {
+    const key = sendKey ?? `b${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
+    // A retry of the same order (same key) reuses its bubble; anything else gets a new one.
+    setBubbles((cur) => cur.some((b) => b.key === key) ? cur : [
+      ...cur, { key, kind, chemistId: payload.chemistId, text: payload.text, url, at: new Date().toISOString(), state: "sending" },
+    ]);
     setBusy(true);
-    const result = await deliver(key, payload);
+    const ok = await deliver(key, payload);
     setBusy(false);
-    return result;
+    return ok;
   };
 
-  const sendSplit = async (said: string, items: SplitItem[], unmatched: { raw_text: string; qty: number }[]): Promise<SplitSent | null> => {
+  const sendSplit = async (said: string, items: SplitItem[], unmatched: { raw_text: string; qty: number }[], sendKey: string): Promise<SplitSent | null> => {
     setBusy(true);
     try {
-      const res = await api.sendSplit(effectiveId, items, said, unmatched);
+      const res = await api.sendSplit(effectiveId, items, said, unmatched, sendKey);
+      setSentCount((n) => n + 1);
       const others = res.elsewhere.map((e) => e.distributor).join(" and ");
       const msgId = res.message_id;
       toast.show(
         "success",
         msgId ? `Sent. Your usual distributor has its part; ${others} has the rest (simulated).` : `Sent to ${others} (simulated).`,
-        msgId ? { label: "Open the inbox", onClick: () => navigate(`/distributor/inbox?msg=${encodeURIComponent(msgId)}`) } : undefined,
+        msgId && canOpenInbox ? { label: "Open the inbox", onClick: () => navigate(`/distributor/inbox?msg=${encodeURIComponent(msgId)}`) } : undefined,
       );
       return res;
     } catch (err) {
       toast.show("error", `Could not send the split. ${toApiError(err).message}`);
+      if (splitRefused(err)) throw err; // a definite refusal: the order card drops the split attempt and asks again
       return null;
     } finally {
       setBusy(false);
@@ -223,21 +256,50 @@ export function Chemist() {
       const res = await fetch(s.url);
       if (!res.ok) throw new Error("sample missing");
       const blob = await res.blob();
-      choose(s.chemistId);
+      if (!fixedChemist) choose(s.chemistId);
       setBusy(false);
-      await send(s.kind, { chemistId: s.chemistId, file: blob, fileName: baseName(s.media) }, makeUrl(blob));
+      await send(s.kind, { chemistId: fixedChemist ?? s.chemistId, file: blob, fileName: baseName(s.media) }, makeUrl(blob));
     } catch {
       toast.show("error", "Could not load that sample. Check the server is running.");
       setBusy(false);
     }
   };
 
+  const health = useAsync((sig) => api.health(sig), []);
+  const [tab, setTab] = useState<BackOfficeTab>(() => {
+    const fromHash = typeof window !== "undefined" ? window.location.hash.replace("#", "") : "";
+    if (isBackOfficeTab(fromHash)) return fromHash;
+    const stored = readStored(TAB_KEY);
+    return isBackOfficeTab(stored) ? stored : "reorder";
+  });
+  const pickTab = (t: BackOfficeTab): void => {
+    setTab(t);
+    writeStored(TAB_KEY, t);
+    try {
+      window.history.replaceState(null, "", `#${t}`);
+    } catch {
+      /* history unavailable: the tab still switches */
+    }
+  };
+
+  // "udhaar dikhao" or a credit entry said into the order mic opens that tool's tab (see lib/route.ts).
+  const pickTabRef = useRef(pickTab);
+  pickTabRef.current = pickTab;
+  useEffect(() => {
+    const onTool = (e: Event): void => {
+      const tool = (e as CustomEvent<ToolDetail>).detail?.tool;
+      if (tool) pickTabRef.current(TOOL_TAB[tool]);
+    };
+    window.addEventListener(TOOL_EVENT, onTool);
+    return () => window.removeEventListener(TOOL_EVENT, onTool);
+  }, []);
+
   const recording = rec.status === "recording";
   const hasContent = Boolean(draft) || text.trim().length > 0;
   const micUnavailable = rec.status === "unsupported" || rec.status === "denied";
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 pb-10 pt-5 md:px-6 md:py-8 xl:px-8">
+    <div className="mx-auto max-w-[1180px] px-4 py-5 md:px-6 md:py-8 xl:px-8">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="m-0 text-h1">{chemist ? chemist.shop_name : <span lang="hi">अपना ऑर्डर भेजें</span>}</h1>
@@ -245,6 +307,12 @@ export function Chemist() {
             <p className="m-0 mt-1 text-muted">
               {chemist.owner_first_name} · {areaOf(chemist.pin)} <span className="mono">{chemist.pin}</span> · speaks{" "}
               <span lang={chemist.language}>{langName(chemist.language)}</span> · orders go to {distName} · simulated shop
+            </p>
+          )}
+          {health.data?.demo_day && (
+            <p className="m-0 mt-1 text-sm text-muted">
+              Demo day <span className="font-semibold text-text">{fmtDate(health.data.demo_day)}</span>: the shop&apos;s dates (runs out, due,
+              send back by) count from this day, not today.
             </p>
           )}
         </div>
@@ -255,7 +323,7 @@ export function Chemist() {
               className="input mt-1 w-full sm:w-72"
               value={effectiveId}
               onChange={(e) => choose(e.target.value)}
-              disabled={chemists.length === 0}
+              disabled={chemists.length === 0 || busy || recording || hasContent}
             >
               {chemists.map((c) => (
                 <option key={c.chemist_id} value={c.chemist_id}>
@@ -267,49 +335,57 @@ export function Chemist() {
         )}
       </header>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-8">
-        <div className="min-w-0 space-y-5">
+      <div className={cx("grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-8", sentCount > 0 && "lg:grid-rows-[auto_1fr]")}>
         <SpeakOrder
           key={effectiveId}
           chemistId={effectiveId}
-          defaultLang={chemist?.language ?? "hi"}
+          defaultLang={micLang}
+          onLangChange={setMicLang}
           disabled={busy}
-          onSend={async (t, clarifications) => (await send("text", { chemistId: effectiveId, text: t, clarifications }))?.message_id ?? null}
+          onSend={(t, clarifications, heard, sendKey) => send("text", { chemistId: effectiveId, text: t, clarifications, heard }, undefined, sendKey)}
           onSendSplit={sendSplit}
-          onHandoff={(id) => navigate(`/distributor/inbox?msg=${encodeURIComponent(id)}`)}
-          distributorName={distName}
+          health={health.data}
         />
-        {/* Field insight: the list photo stays welcome, and the follow-up phone call (status, add-on) is done by voice. */}
-        <FollowUpPhoto
-          busy={busy}
-          sampleUrl={photoSample?.url ?? null}
-          sampleName={photoSample ? baseName(photoSample.media) : null}
-          onSend={(file, fileName) => send("image", { chemistId: effectiveId, file, fileName }, makeUrl(file))}
-          onOpenInbox={(id) => navigate(`/distributor/inbox?msg=${encodeURIComponent(id)}`)}
-        />
-        <FollowUp
-          key={`fu-${effectiveId}`}
-          chemistId={effectiveId}
-          lang={chemist?.language ?? "hi"}
-          distributorName={distName}
-          onOpenInbox={(id) => navigate(`/distributor/inbox?msg=${encodeURIComponent(id)}`)}
-        />
-        </div>
+        {/* After an order is sent: the follow-up call (where is it, add one more) by voice. On a wide screen it takes
+            the second row of the first column, so the order card above it and the column beside it stay where they are. */}
+        {effectiveId && sentCount > 0 && (
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+            <FollowUp
+              key={`fu-${effectiveId}`}
+              chemistId={effectiveId}
+              lang={micLang}
+              distributorName={distName}
+              onOpenInbox={canOpenInbox ? (id) => navigate(`/distributor/inbox?msg=${encodeURIComponent(id)}`) : undefined}
+            />
+          </div>
+        )}
 
-        <details className="group rounded-lg border border-border bg-surface/60 lg:open:bg-transparent">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 font-semibold [&::-webkit-details-marker]:hidden">
-            <Wrench size={18} aria-hidden="true" className="text-accentText" />
-            <span className="shrink-0">More tools for the shop</span>
-            <span className="hidden min-w-0 flex-1 truncate text-sm font-normal text-muted sm:inline">Reorder, refills, expiry, udhaar, WhatsApp way</span>
-            <span className="flex-1 sm:hidden" />
-            <ChevronDown size={18} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-          </summary>
-        <div className="space-y-5 px-2 pb-3 pt-1 sm:px-3">
-          {effectiveId && chemist && <ReorderSlip key={effectiveId} chemistId={effectiveId} area={areaOf(chemist.pin)} />}
-          {effectiveId && chemist && <RefillSlip key={`rf-${effectiveId}`} chemistId={effectiveId} lang={chemist.language} />}
-          {effectiveId && <ExpirySlip key={`exp-${effectiveId}`} chemistId={effectiveId} />}
-          {effectiveId && chemist && <LedgerSlip key={`ud-${effectiveId}`} chemistId={effectiveId} lang={chemist.language} />}
+        <div className={cx("space-y-4", sentCount > 0 && "lg:col-start-2 lg:row-start-1 lg:row-span-2")}>
+          <BackOfficeTabs value={tab} onChange={pickTab} />
+          <div role="tabpanel" id="bo-panel-reorder" aria-labelledby="bo-tab-reorder" hidden={tab !== "reorder"}>
+            {effectiveId && chemist && <ReorderSlip key={`${effectiveId}-${sentCount}`} chemistId={effectiveId} area={areaOf(chemist.pin)} canOpenInbox={canOpenInbox} />}
+          </div>
+          <div role="tabpanel" id="bo-panel-refills" aria-labelledby="bo-tab-refills" hidden={tab !== "refills"}>
+            {effectiveId && chemist && <RefillSlip key={`rf-${effectiveId}`} chemistId={effectiveId} lang={micLang} />}
+          </div>
+          <div role="tabpanel" id="bo-panel-expiry" aria-labelledby="bo-tab-expiry" hidden={tab !== "expiry"}>
+            {effectiveId && <ExpirySlip key={`exp-${effectiveId}`} chemistId={effectiveId} />}
+          </div>
+          <div role="tabpanel" id="bo-panel-udhaar" aria-labelledby="bo-tab-udhaar" hidden={tab !== "udhaar"}>
+            {effectiveId && chemist && <LedgerSlip key={`ud-${effectiveId}`} chemistId={effectiveId} lang={micLang} />}
+          </div>
 
+          <div role="tabpanel" id="bo-panel-whatsapp" aria-labelledby="bo-tab-whatsapp" hidden={tab !== "whatsapp"} className="space-y-5">
+          {effectiveId && chemist && (
+            <WhatsAppChat
+              key={`wa-${effectiveId}`}
+              chemistId={effectiveId}
+              ownerName={chemist.owner_first_name}
+              distributorName={distName}
+              onSend={(t, lines, sendKey) => send("text", { chemistId: effectiveId, text: t, heard: heardLines(lines) }, undefined, sendKey)}
+              onOpenInbox={canOpenInbox ? () => navigate("/distributor/inbox") : undefined}
+            />
+          )}
           <section aria-labelledby="other-h" className="overflow-hidden rounded-lg border border-border bg-surface">
             <header className="border-b border-border px-4 py-3">
               <h2 id="other-h" className="m-0 text-h3">
@@ -322,11 +398,11 @@ export function Chemist() {
             </header>
 
             <div role="log" aria-live="polite" aria-label="Messages you sent" className="max-h-64 overflow-y-auto bg-sunken px-3 py-3" tabIndex={0}>
-              {bubbles.length === 0 ? (
+              {shopBubbles.length === 0 ? (
                 <p className="m-0 py-3 text-center text-sm text-muted">Nothing sent yet today.</p>
               ) : (
                 <ul ref={logRef} className="m-0 list-none space-y-2 p-0">
-                  {bubbles.map((b) => (
+                  {shopBubbles.map((b) => (
                     <BubbleView key={b.key} b={b} />
                   ))}
                 </ul>
@@ -432,7 +508,7 @@ export function Chemist() {
             <h2 id="sample-h" className="m-0 text-h3">
               Send a real sample
             </h2>
-            <p className="m-0 text-sm text-muted">Recorded voice notes and handwritten lists from the demo shops, sent as the shop they came from.</p>
+            <p className="m-0 text-sm text-muted">Recorded voice notes and handwritten lists from the demo shops, {fixedChemist ? "sent as your current shop" : "sent as the shop they came from"}.</p>
             {inbox.loading && !inbox.data ? (
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Loading samples">
                 {[0, 1, 2].map((i) => (
@@ -451,7 +527,7 @@ export function Chemist() {
                   <li key={s.id}>
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || recording || hasContent}
                       onClick={() => void sendSample(s)}
                       className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-accentSoft disabled:opacity-60"
                     >
@@ -483,12 +559,14 @@ export function Chemist() {
                 </li>
               ))}
             </ol>
-            <Button variant="ghost" className="mt-2 -ml-3" onClick={() => navigate("/distributor/inbox")}>
-              Open the distributor inbox
-            </Button>
+            {canOpenInbox && (
+              <Button variant="ghost" className="mt-2 -ml-3" onClick={() => navigate("/distributor/inbox")}>
+                Open the distributor inbox
+              </Button>
+            )}
           </section>
+          </div>
         </div>
-        </details>
       </div>
     </div>
   );

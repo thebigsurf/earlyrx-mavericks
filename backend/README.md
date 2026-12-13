@@ -1,6 +1,6 @@
 # EarlyRx backend
 
-FastAPI service for the order desk, the demand signal and the ASHA loop.
+FastAPI service for the order desk, the demand signal and the ASHA loop. The API types are in `app/models.py`.
 
 ## Run
 
@@ -18,7 +18,7 @@ python -m uvicorn app.main:app --port 8001
 ## Test
 
 ```bash
-python -m pytest                      # 650+ tests, no network, under a minute
+python -m pytest                      # 70+ tests, no network, about 1 minute
 python -m tests.eval_parsing          # live Gemini against data/samples; prints accuracy and silent errors
 ```
 
@@ -35,7 +35,6 @@ python -m tests.eval_parsing          # live Gemini against data/samples; prints
 | `DEMO_AS_OF` | last day of history | Pin "today" to an earlier date |
 | `RADAR_COVER_DAYS` | `5` | Days of cover in stock radar quantities |
 | `ALLOW_DEMO_RESET` | `1` | `0` disables `POST /api/demo/reset` |
-| `TRUSTED_PROXY` | `0` | `1` behind a proxy that sets `X-Forwarded-For` (Render; Cloud Run is detected): the rate limit then counts per real client |
 
 Runtime files, both git-ignored: `.cache/` (Gemini responses keyed by sha256 of model, prompt and media) and `.state/state.json` (orders, audit, ASHA reports, approvals, so a restart keeps the demo state).
 

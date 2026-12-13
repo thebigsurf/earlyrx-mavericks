@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.catalogue import Catalogue
 from app.models import OrderLine
 from app.talkback import ClarifyRequest, clarify, options_for, spoken_name
+from tests.conftest import needs_real_data
 
 
 def _sku(cat: Catalogue, brand: str) -> str:
@@ -235,14 +236,28 @@ def test_a_shared_word_or_a_ruled_out_one_picks_nothing(real_catalogue: Catalogu
         assert out.outcome != "resolved" or (out.line and out.line.brand != "Crocin Advance"), (answer, out)
 
 
-def test_an_unrelated_medicine_is_not_swapped_in(real_catalogue: Catalogue) -> None:
-    """QA blocker: 'Dolo' to a Crocin question must ask again, not turn the Crocin line into Dolo 650."""
-    from app.parsing import rule_based_lines  # noqa: PLC0415
+def test_an_answer_that_adds_to_the_order_does_not_replace_the_line(real_catalogue: Catalogue) -> None:
+    line = OrderLine(raw_text="dolo", sku_id=_sku(real_catalogue, "Dolo 650"), status="uncertain")
+    out = ask(real_catalogue, line, "Pan 40 bhi das")
+    assert out.outcome == "ask" and out.line is None
+    assert "Pan 40" not in [o.brand for o in out.options]
 
-    line = real_catalogue.validate_line(rule_based_lines("crocin 1 box").lines[0])
-    assert line.status != "matched"
-    first = ask(real_catalogue, line)
-    out = clarify(real_catalogue, ClarifyRequest(line=line, lang="hi", answer="Dolo", options=first.options))
-    assert out.outcome == "ask", out
-    same = clarify(real_catalogue, ClarifyRequest(line=line, lang="hi", answer="Crocin 650", options=first.options))
-    assert same.outcome == "resolved" and same.line is not None and same.line.brand == "Crocin 650"
+
+def test_another_brand_than_the_one_asked_about_needs_a_yes(real_catalogue: Catalogue) -> None:
+    line = OrderLine(raw_text="dolo", sku_id=_sku(real_catalogue, "Dolo 650"), status="uncertain")
+    out = ask(real_catalogue, line, "Crocin 650", lang="en")
+    assert out.outcome == "ask" and [o.brand for o in out.options] == ["Crocin 650"] and "dolo" in out.question
+    yes = clarify(real_catalogue, ClarifyRequest(line=line, lang="en", answer="haan", options=out.options))
+    assert yes.outcome == "resolved" and yes.line and yes.line.brand == "Crocin 650"
+    switched = ask(real_catalogue, line, "nahi, Crocin 650")
+    assert switched.outcome == "resolved" and switched.line and switched.line.brand == "Crocin 650"
+
+
+
+@needs_real_data
+@pytest.mark.parametrize("said", ["Dolo mat bhejna", "isko hatao", "nahi chahiye", "cancel", "मत भेजो"])
+def test_an_answer_that_takes_the_line_off_removes_it_and_never_confirms(real_catalogue: Catalogue, dolo: OrderLine,
+                                                                          said: str) -> None:
+    out = ask(real_catalogue, dolo, said)
+    assert out.outcome == "removed", said
+    assert out.line is None

@@ -8,7 +8,7 @@ It prints, per sample and in total:
   * sku accuracy  : expected lines found with the right sku_id (quantity ignored)
   * silent errors : lines marked "matched" that are wrong (the number that must be zero)
   * uncertain / unknown counts and latency
-Quality gate: >= 85% lines correct, 0 silently wrong.
+Feeds the quality gate (>= 85% lines correct, 0 silently wrong).
 """
 
 from __future__ import annotations

@@ -1,9 +1,9 @@
-import { Keyboard, Mic, Square, Volume2, WifiOff, Zap } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
+import { Keyboard, Mic, Square, Volume2 } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type MutableRefObject } from "react";
 import { api } from "../api";
 import { cx } from "../lib/format";
 import { useRefData } from "../lib/refdata";
-import { canListen, canSpeak, speak, useListen } from "../lib/speech";
+import { canSpeak, speak, stopSpeaking, useListen } from "../lib/speech";
 import type { Lang } from "../types";
 import { useRecorder } from "./ui/Recorder";
 
@@ -14,21 +14,9 @@ export interface VoiceTurn {
   ok: boolean;
   /** The reply is a question: start listening again as soon as it has been spoken (talk-back). */
   listenNext?: boolean;
-  /** Say it slower (a repeated question). */
-  slow?: boolean;
-  /** Shown in small type beside what was heard ("sample"). */
-  tag?: string;
+  /** Shown under the reply and not spoken: why nothing was read (a symptom, a count of 0, a question about stock). */
+  detail?: string;
 }
-
-/** Spoken once when a question gets silence; the second silence leaves the mic closed. Silence is never a no. */
-export const NUDGE: Record<Lang, string> = {
-  hi: "Jawab boliye, ya neeche button dabaiye.",
-  mr: "उत्तर सांगा, किंवा खालचे बटण दाबा.",
-  en: "Say your answer, or tap a button below.",
-};
-
-/** Hold the mic longer than this and it works as push-to-talk: letting go ends the turn. */
-export const HOLD_MS = 300;
 
 interface Props {
   title: string;
@@ -39,17 +27,18 @@ interface Props {
   /** Handle one utterance; return what to say back, or null to stay quiet. */
   onUtterance: (text: string) => Promise<VoiceTurn | null>;
   disabled?: boolean;
+  onBusyChange?: (busy: boolean) => void;
   compact?: boolean;
   /** Speak replies aloud (default on). */
   speakReplies?: boolean;
   /** Lets a parent feed text in as if it were spoken (a tapped option), with the same reply and read-back. */
-  submitRef?: MutableRefObject<((text: string, tag?: string) => void) | null>;
+  submitRef?: MutableRefObject<((text: string) => void) | null>;
   /** What the conversation is waiting on, so the state label can say "say haan" or "answer". */
   waitingFor?: "confirm" | "answer" | null;
   /** "hero": the big centred mic of a voice-first screen. */
   size?: "hero" | "default";
-  /** Extra controls under the transcript (sample orders). */
-  below?: ReactNode;
+  /** This screen's own words for a state: what it is working on, what its yes will do. The rest keep the defaults. */
+  labels?: Partial<Record<VoicePhase, { en: string; hi: string }>>;
 }
 
 export type VoicePhase = "idle" | "listening" | "thinking" | "speaking" | "confirm" | "answer";
@@ -66,9 +55,40 @@ export const PHASE_LABEL: Record<VoicePhase, { en: string; hi: string }> = {
   idle: { en: "Tap and speak", hi: "बोलिए" },
   listening: { en: "Listening", hi: "सुन रहे हैं" },
   thinking: { en: "Reading your order", hi: "समझ रहे हैं" },
-  speaking: { en: "Speaking", hi: "बोल रहे हैं" },
+  speaking: { en: "EarlyRx is speaking", hi: "EarlyRx बोल रहा है" },
   confirm: { en: "Say haan to send", hi: "हाँ बोलिए, तो भेजेंगे" },
   answer: { en: "Answer the question", hi: "जवाब दीजिए" },
+};
+
+/** The words a tap on the yes and no buttons stands for, and what the buttons say. */
+export const ANSWER_WORDS: Record<Lang, { yes: string; no: string; yesLabel: string; noLabel: string }> = {
+  hi: { yes: "haan", no: "nahi", yesLabel: "Haan · हाँ", noLabel: "Nahi · नहीं" },
+  mr: { yes: "हो", no: "नाही", yesLabel: "हो · Yes", noLabel: "नाही · No" },
+  en: { yes: "yes", no: "no", yesLabel: "Yes · हाँ", noLabel: "No · नहीं" },
+};
+
+/**
+ * What the conversation waits for. A host that tracks it says so (`waitingFor`, null when nothing waits); one that
+ * doesn't (hands-free review's "approve?", a visit note's "save?") is waiting for a yes whenever the last reply was
+ * a question.
+ */
+export function expecting(waitingFor: "confirm" | "answer" | null | undefined, lastReplyAsked: boolean): "confirm" | "answer" | null {
+  return waitingFor !== undefined ? waitingFor : lastReplyAsked ? "confirm" : null;
+}
+
+/**
+ * Whether the mic opens by itself after this reply. A question does, when the turn was spoken. After one reply that
+ * did not understand it still does, so an unclear answer can simply be said again; after two in a row it waits for
+ * a tap, because in a loud room it was hearing the room and would go round for ever.
+ */
+export function reopensMic(out: { listenNext?: boolean }, byVoice: boolean, missesInARow: number): boolean {
+  return Boolean(out.listenNext) && byVoice && missesInARow < 2;
+}
+
+/** What to type while the conversation waits: a new-order example would be the wrong hint. */
+export const WAITING_HINT: Record<"confirm" | "answer", Record<Lang, string>> = {
+  confirm: { hi: "haan, nahi, ya badlav: Dolo bees karo", mr: "हो, नाही, किंवा बदल: डोलो वीस करा", en: "yes, no, or a change: make Dolo twenty" },
+  answer: { hi: "jawab likhiye, ya 'chhodo'", mr: "उत्तर लिहा, किंवा 'सोडा'", en: "type your answer, or 'skip'" },
 };
 
 const LANGS: { id: Lang; label: string }[] = [
@@ -81,69 +101,104 @@ const LANGS: { id: Lang; label: string }[] = [
  * The one control every voice-first screen uses: tap the mic, speak, see the words appear, hear the answer.
  * In-browser recognition first; otherwise record and let the server transcribe; typing always works.
  */
-export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtterance, disabled, compact, speakReplies = true, submitRef, waitingFor, size = "default", below }: Props) {
-  const [busy, setBusy] = useState(false);
+export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtterance, disabled, onBusyChange, compact, speakReplies = true, submitRef, waitingFor, size = "default", labels }: Props) {
+  const [busy, setBusyState] = useState(false);
+  const processing = useRef(false);
+  const mounted = useRef(true);
+  const turnId = useRef(0);
+  const setBusy = useCallback((value: boolean) => {
+    processing.current = value;
+    setBusyState(value);
+    onBusyChange?.(value);
+  }, [onBusyChange]);
   const [speaking, setSpeaking] = useState(false);
   const [turn, setTurn] = useState<VoiceTurn | null>(null);
-  const [typing, setTyping] = useState(() => !canListen());
+  const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const inputId = useId();
   const listenAgain = useRef<(() => void) | null>(null);
-  const nudged = useRef(false);
-  const downAt = useRef(0);
+
+  // True while the chemist is talking to the mic; a typed line turns it off, so a typed answer is not followed by
+  // the mic opening by itself (in a loud hall it would take the room's noise as the next answer).
+  const byVoice = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  /** Replies in a row that did not understand. One is a slip and the question is asked again; two is a loud room. */
+  const misses = useRef(0);
 
   const handle = useCallback(
-    async (text: string, tag?: string) => {
+    async (text: string) => {
       const said = text.trim();
-      if (!said) return;
-      nudged.current = false;
+      if (!said || !mounted.current || disabled || processing.current) return;
+      const id = ++turnId.current;
+      stopSpeaking();
+      setSpeaking(false);
       setBusy(true);
       setNote(null);
       try {
-        const res = await onUtterance(said);
-        const out = res && tag ? { ...res, tag } : res;
-        if (out) {
+        const out = await onUtterance(said);
+        if (out && mounted.current) {
           setTurn(out);
-          const spoken = speakReplies && out.reply ? speak(out.reply, out.replyLang, out.slow ? 0.85 : 1) : Promise.resolve();
+          const spoken = speakReplies && out.reply ? speak(out.reply, out.replyLang) : Promise.resolve();
           if (speakReplies && out.reply) {
             setSpeaking(true);
-            void spoken.finally(() => setSpeaking(false));
+            void spoken.finally(() => { if (mounted.current && turnId.current === id) setSpeaking(false); });
           }
           // listenAgain is null once this screen is gone, so a late "haan" can't act on an order left behind.
-          if (out.listenNext) void spoken.then(() => listenAgain.current?.());
+          misses.current = out.ok ? 0 : misses.current + 1;
+          if (reopensMic(out, byVoice.current, misses.current)) {
+            void spoken.then(() => { if (turnId.current === id) listenAgain.current?.(); });
+          }
         }
       } catch (err) {
         setTurn({ heard: said, reply: err instanceof Error ? err.message : "Something went wrong.", replyLang: "en", ok: false });
       } finally {
         setBusy(false);
+        // The box is disabled while the line is read, which drops the cursor: put it back for the next typed line.
+        if (!byVoice.current) setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
       }
     },
-    [onUtterance, speakReplies],
+    [disabled, onUtterance, setBusy, speakReplies],
   );
 
   const listen = useListen(lang, (text) => void handle(text));
-  listenAgain.current = disabled || !listen.supported ? null : () => {
-    if (!listen.active()) listen.start(); // the chemist may already have tapped the mic mid-reply
-  };
-  useEffect(() => () => {
-    listenAgain.current = null;
-  }, []);
+  const { supported, active, start } = listen;
   useEffect(() => {
-    if (!submitRef) return;
-    submitRef.current = (text, tag) => void handle(text, tag);
-    return () => {
-      submitRef.current = null;
+    listenAgain.current = disabled || !supported ? null : () => {
+      if (!active()) start(); // the chemist may already have tapped the mic mid-reply
     };
-  }, [handle, submitRef]);
+    return () => { listenAgain.current = null; };
+  }, [disabled, active, start, supported]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // The order was sent or dropped by a tap while the mic was open or about to open: nothing waits now, so the mic
+  // closes. What it would hear next is the room, and that must not wipe the "Sent" slip or start an order.
+  const wasWaiting = useRef(waitingFor);
+  useEffect(() => {
+    if (wasWaiting.current && waitingFor === null) {
+      turnId.current += 1;
+      setSpeaking(false);
+      listen.cancel();
+    }
+    wasWaiting.current = waitingFor;
+  }, [waitingFor, listen]);
 
   // Fallback for browsers without in-browser recognition: record, then transcribe on the server.
   const recorder = useRecorder(15, (audio) => {
-    if (!audio) return;
+    if (!audio || disabled || processing.current || !mounted.current) return;
     setBusy(true);
     api
       .transcribe(audio.blob, audio.fileName)
-      .then((t) => handle(t.transcript))
+      .then((t) => {
+        if (!mounted.current) return;
+        if (!t.transcript.trim()) throw new Error("No speech detected. Please try again or type.");
+        processing.current = false;
+        return handle(t.transcript);
+      })
       .catch((err: unknown) => {
         setBusy(false);
         setTyping(true);
@@ -151,35 +206,31 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
       });
   });
 
+  const cancelListen = listen.cancel;
+  const resetRecorder = recorder.reset;
+  const submitText = useCallback((text: string) => {
+    if (disabled || processing.current || !text.trim()) return;
+    byVoice.current = false;
+    cancelListen();
+    resetRecorder();
+    void handle(text);
+  }, [cancelListen, disabled, handle, resetRecorder]);
   useEffect(() => {
-    if (listen.error === "denied") {
-      setTyping(true);
-      setNote("Microphone is blocked. Click the lock icon in the address bar, allow the microphone, then tap the mic again. Or type your order below.");
-    } else if (listen.error === "no-speech") {
-      if (waitingFor && !nudged.current && !disabled) {
-        // One gentle spoken nudge, then the mic opens once more. A second silence leaves it closed.
-        nudged.current = true;
-        setNote(null);
-        setSpeaking(true);
-        void speak(NUDGE[lang], lang).finally(() => {
-          setSpeaking(false);
-          listenAgain.current?.();
-        });
-      } else if (waitingFor) setNote("Tap the mic to answer, or tap a button.");
-      else setNote("Kuch sunai nahi diya. Mic dabaiye aur boliye.");
-    } else if (listen.error === "network") {
-      setTyping(true);
-      setNote("Your browser's speech service is not reachable. Type instead, it works the same.");
-    }
-    // Only a new error should act; the wait state and language are read as they are at that moment.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!submitRef) return;
+    submitRef.current = submitText;
+    return () => { submitRef.current = null; };
+  }, [submitText, submitRef]);
+
+  useEffect(() => {
+    if (listen.error === "denied") setNote("Microphone blocked. Allow it in the browser, or type instead.");
+    else if (listen.error === "no-speech") setNote("I didn't hear anything. Tap the mic and speak.");
+    else if (listen.error === "network") setNote("Speech recognition needs the internet. You can type instead.");
   }, [listen.error]);
 
   const usingBrowser = listen.supported;
   // In demo mode the server reads no new recordings, so without in-browser recognition the mic would record
   // 15 seconds and then fail. Say so before, and go straight to typing.
-  const health = useRefData().health;
-  const offline = Boolean(health?.offline);
+  const offline = Boolean(useRefData().health?.offline);
   const live = usingBrowser ? listen.listening : recorder.status === "recording";
   const toggle = (): void => {
     if (disabled || busy) return;
@@ -188,6 +239,7 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
       setNote("This browser can't turn speech into text, and demo mode can't read new recordings. Please type it, or use Chrome.");
       return;
     }
+    byVoice.current = true;
     if (usingBrowser) {
       if (listen.listening) listen.stop();
       else listen.start();
@@ -199,11 +251,12 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
     e.preventDefault();
     const t = typed;
     setTyped("");
-    void handle(t);
+    submitText(t);
   };
 
-  const phase = voicePhase({ live, busy, speaking, waitingFor });
-  const label = PHASE_LABEL[phase];
+  const waits = expecting(waitingFor, Boolean(turn?.listenNext));
+  const phase = voicePhase({ live, busy, speaking, waitingFor: waits });
+  const label = labels?.[phase] ?? PHASE_LABEL[phase];
   const hero = size === "hero";
   const micDisabled = disabled || busy || (!usingBrowser && recorder.status === "unsupported");
 
@@ -217,7 +270,7 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
           aria-checked={lang === l.id}
           onClick={() => onLangChange(l.id)}
           className={cx(
-            "min-h-11 md:min-h-9 rounded-[5px] px-3 text-[0.9375rem] font-semibold transition-colors",
+            "min-h-9 rounded-[5px] px-3 text-[0.9375rem] font-semibold transition-colors",
             lang === l.id ? "bg-accent text-accentFg" : "text-muted hover:text-text",
           )}
         >
@@ -227,38 +280,15 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
     </div>
   );
 
-  // Tap to start or stop; hold longer than HOLD_MS and letting go ends the turn (push-to-talk).
-  const onPointerDown = (e: PointerEvent<HTMLButtonElement>): void => {
-    if (e.button !== 0) return;
-    downAt.current = Date.now();
-    nudged.current = false;
-    toggle();
-  };
-  const onPointerUp = (): void => {
-    const held = downAt.current ? Date.now() - downAt.current : 0;
-    downAt.current = 0;
-    if (held > HOLD_MS && usingBrowser && listen.active()) listen.stop();
-  };
-
   const mic = (
     <button
       type="button"
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          toggle();
-        }
-      }}
+      onClick={toggle}
       disabled={micDisabled}
-      style={{ touchAction: "none" }}
       aria-pressed={live}
       aria-label={live ? "Stop listening" : "Tap and speak"}
       data-phase={phase}
-      className={cx("voice-mic select-none", hero ? "voice-mic--hero" : "voice-mic--default")}
+      className={cx("voice-mic", hero ? "voice-mic--hero" : "voice-mic--default")}
     >
       <span className="voice-mic__ring" aria-hidden="true" />
       {live ? <Square size={hero ? 30 : 22} fill="currentColor" aria-hidden="true" /> : <Mic size={hero ? 38 : 24} strokeWidth={1.75} aria-hidden="true" />}
@@ -266,7 +296,7 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
   );
 
   const stateLine = (
-    <p className="m-0 flex items-baseline gap-2" data-phase={phase} role="status">
+    <p className="m-0 flex items-baseline gap-2" data-phase={phase}>
       <span className={cx("voice-state", hero ? "text-h3" : "text-base")}>{label.en}</span>
       <span lang="hi" className="text-sm text-muted">{label.hi}</span>
     </p>
@@ -275,28 +305,47 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
   const transcript = (
     <div className={cx("min-h-[3.25rem]", hero && "md:text-center")} aria-live="polite">
       {live ? (
-        <p className={cx("m-0", hero ? "text-xl" : "text-base")} lang={lang}>
-          {listen.interim || <span className="text-muted">{usingBrowser ? "…" : "Recording, tap to stop"}</span>}
-        </p>
+        <>
+          {/* The question being answered stays on screen: in a loud room it may not have been heard. */}
+          {turn?.reply && (turn.listenNext || waitingFor) && (
+            <p className={cx("m-0 font-semibold", hero ? "text-base" : "text-sm")} lang={turn.replyLang}>{turn.reply}</p>
+          )}
+          <p className={cx("m-0", hero ? "text-xl" : "text-base")} lang={lang}>
+            {listen.interim || <span className="text-muted">{usingBrowser ? "…" : "Recording, tap to stop"}</span>}
+          </p>
+        </>
       ) : turn ? (
         <>
-          <p className="m-0 text-sm italic text-muted" lang={lang}>
-            “{turn.heard}”{turn.tag && <span className="label-xs ml-2 not-italic text-accentText">{turn.tag}</span>}
-          </p>
-          <p className={cx("m-0 font-semibold", hero ? "line-clamp-3 text-base md:line-clamp-none md:text-lg" : "text-base", turn.ok ? "" : "text-alert")} lang={turn.replyLang}>
+          <p className="m-0 text-sm italic text-muted" lang={lang}>“{turn.heard}”</p>
+          <p className={cx("m-0 font-semibold", hero ? "text-lg" : "text-base", turn.ok ? "" : "text-alert")} lang={turn.replyLang}>
             {turn.reply}
             {canSpeak() && turn.reply && (
-              <button type="button" aria-label="Say it again" onClick={() => void speak(turn.reply, turn.replyLang)} className="-my-2 ml-1 inline-flex min-h-11 min-w-11 items-center justify-center align-middle text-accentText">
+              <button type="button" aria-label="Say it again" onClick={() => void speak(turn.reply, turn.replyLang)} className="ml-2 inline-flex min-h-8 min-w-8 items-center justify-center align-middle text-accentText">
                 <Volume2 size={16} aria-hidden="true" />
               </button>
             )}
           </p>
+          {turn.detail && <p className="m-0 mt-1 text-sm text-muted">{turn.detail}</p>}
         </>
       ) : (
         <p className="m-0 text-sm text-muted">
-          Try {examples.map((x, i) => <span key={x} lang={lang}>{i ? " · " : ""}“{x}”</span>)}
+          {/* An order kept from before a reload waits for its yes: a new-order example would be the wrong hint. */}
+          {waitingFor ? <span lang={lang}>{WAITING_HINT[waitingFor][lang]}</span> : <>Try {examples.map((x, i) => <span key={x} lang={lang}>{i ? " · " : ""}“{x}”</span>)}</>}
         </p>
       )}
+    </div>
+  );
+
+  // A loud room: the yes or no can be tapped. A tap is the same as saying the word.
+  const words = ANSWER_WORDS[lang];
+  const answerRow = waits === "confirm" && !busy && !disabled && (
+    <div role="group" aria-label="Answer yes or no" className={cx("mt-2 flex flex-wrap gap-2", hero && "md:justify-center")}>
+      <button type="button" onClick={() => submitText(words.yes)} className="min-h-11 rounded-md bg-accent px-5 font-semibold text-accentFg">
+        {words.yesLabel}
+      </button>
+      <button type="button" onClick={() => submitText(words.no)} className="min-h-11 rounded-md border-[1.5px] border-borderStrong bg-surface px-5 font-semibold hover:border-accent hover:text-accentText">
+        {words.noLabel}
+      </button>
     </div>
   );
 
@@ -315,28 +364,11 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
   const typeForm = typing && (
     <form onSubmit={submitTyped} className="mt-3 flex gap-2">
       <label htmlFor={inputId} className="sr-only">Type what you would say</label>
-      <input id={inputId} className="input" lang={lang} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={examples[0]} disabled={disabled || busy} />
+      <input ref={inputRef} id={inputId} className="input" lang={lang} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={waitingFor ? WAITING_HINT[waitingFor][lang] : examples[0]} disabled={disabled || busy} autoFocus />
       <button type="submit" className="min-h-11 rounded-md bg-accent px-4 font-semibold text-accentFg disabled:opacity-60" disabled={disabled || busy || !typed.trim()}>
         Go
       </button>
     </form>
-  );
-  const typeHelp = typing && !usingBrowser && (
-    <p className="m-0 mt-1 text-sm text-muted">Typing works the same. You can also dictate into this box with Wispr Flow.</p>
-  );
-
-  // No key: speech is heard by the browser and read by our own rules. Say so plainly, it is on purpose.
-  const keyChip = health && (
-    <span
-      className={cx(
-        "inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-[0.8125rem] font-medium",
-        health.offline ? "border-border bg-sunken text-muted" : "border-accent bg-accentSoft text-accentText",
-      )}
-      title={health.offline ? "Speech is heard by your browser and read by our rules. Nothing needs a key." : "Voice AI is on for transcription and natural voice."}
-    >
-      {health.offline ? <WifiOff size={14} aria-hidden="true" /> : <Zap size={14} aria-hidden="true" />}
-      {health.offline ? "Offline mode: voice key not set" : "Voice AI on"}
-    </span>
   );
 
   const noteLine = note && <p className="m-0 mt-2 text-sm text-watch" role="status">{note}</p>;
@@ -344,12 +376,11 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
   if (hero) {
     // Phone: a dock in thumb reach (mic left, state and transcript beside it). From md up: the centred desk.
     return (
-      <section aria-label={title} className="voice-desk rounded-xl border border-accent/45 bg-surface p-3 shadow-3 sm:p-4 md:p-6 md:shadow-2" data-phase={phase}>
+      <section aria-label={title} className="voice-desk rounded-xl border border-border bg-surface p-3 shadow-3 sm:p-4 md:p-6 md:shadow-none" data-phase={phase}>
         <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">
           <div className="min-w-0">
-            <h2 className="m-0 font-display text-lg font-semibold leading-tight md:text-h3">{title}</h2>
-            <p className="m-0 hidden max-w-[46ch] text-sm text-muted md:block">{hint}</p>
-            <div className="mt-1 hidden md:block">{keyChip}</div>
+            <h2 className="m-0 text-base font-semibold md:font-display md:text-h3 md:font-semibold">{title}</h2>
+            {!turn && !waits && <p className="m-0 hidden max-w-[46ch] text-sm text-muted md:block">{hint}</p>}
           </div>
           {langSwitch}
         </div>
@@ -358,15 +389,11 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
           <div className="min-w-0 flex-1 space-y-1 md:flex md:w-full md:flex-col md:items-center">
             {stateLine}
             {transcript}
+            {answerRow}
           </div>
         </div>
-        {below}
-        <div className="mt-1 flex items-center justify-between gap-2 md:mt-2 md:justify-center">
-          <span className="md:hidden">{keyChip}</span>
-          {typeToggle}
-        </div>
+        <div className="mt-1 flex justify-end md:mt-2 md:justify-center">{typeToggle}</div>
         {typeForm}
-        {typeHelp}
         {noteLine}
       </section>
     );
@@ -386,11 +413,11 @@ export function VoiceBar({ title, hint, examples, lang, onLangChange, onUtteranc
         <div className="min-w-0 flex-1 space-y-1">
           {stateLine}
           {transcript}
+          {answerRow}
         </div>
       </div>
       <div className="mt-1 flex justify-end">{typeToggle}</div>
       {typeForm}
-      {typeHelp}
       {noteLine}
     </section>
   );

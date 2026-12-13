@@ -17,7 +17,7 @@ const EXAMPLES: [string, string] = ["Sharma ji ne le liya", "Mehta aunty, Glycom
  * The shop's regular BP and diabetes patients, kept by voice. Who has run out or is about to, a reminder drafted in the
  * patient's own language (to play as a voice note or send as text), and the stock this week's refills need. Units for
  * patients who had stopped coming are marked as prompted, so a reminder never reads as an outbreak in the signal.
- * Patient names stay on this screen: the distributor and the signal only ever see medicines and counts.
+ * Patient names stay in the shop's register: the distributor, the audit log and the signal only see medicines and counts.
  */
 export function RefillSlip({ chemistId, lang }: { chemistId: string; lang: Lang }) {
   const toast = useToast();
@@ -28,11 +28,12 @@ export function RefillSlip({ chemistId, lang }: { chemistId: string; lang: Lang 
 
   const apply = useCallback((r: RefillReport) => report.setData(r), [report]);
 
-  const say = async (line: string): Promise<Heard | null> => {
+  // Anything that writes is read back first ("check"); the shop's yes sends the same words again to save them.
+  const say = async (line: string, confirmed = false): Promise<Heard | null> => {
     try {
-      const res = await api.refillVoice(chemistId, line);
+      const res = await api.refillVoice(chemistId, line, !confirmed);
       apply(res.report);
-      return { reply: res.reply, ok: res.action !== "unclear" };
+      return { reply: res.reply, ok: res.action !== "unclear", confirm: res.action === "check" };
     } catch (err) {
       toast.show("error", `Couldn't update the register. ${toApiError(err).message}`);
       return null;
@@ -44,7 +45,10 @@ export function RefillSlip({ chemistId, lang }: { chemistId: string; lang: Lang 
     setBusy(`${p.patient_id}:${action}`);
     try {
       apply(await api.refillAct(chemistId, p.patient_id, action));
-      if (action === "remind") toast.show("success", `Reminder for ${p.label} marked as sent.`);
+      if (action === "remind") toast.show("success", `Marked ${p.label} as reminded. In this demo nothing is really sent.`);
+      if (action === "stop")
+        toast.show("success", `${p.label} won't get reminders any more.`, { label: "Undo", onClick: () => void act(p, "resume") });
+      if (action === "resume") toast.show("success", `Reminders for ${p.label} are back on.`);
     } catch (err) {
       toast.show("error", `Couldn't update ${p.label}. ${toApiError(err).message}`);
     } finally {
@@ -219,7 +223,7 @@ export function RefillSlip({ chemistId, lang }: { chemistId: string; lang: Lang 
           {all ? (
             <ul className="m-0 list-none space-y-1.5 py-1 text-sm" aria-label="Everyone else on the register">
               {groups.rest.map((p) => (
-                <BriefRow key={p.patient_id} p={p} />
+                <BriefRow key={p.patient_id} p={p} busy={busy} onResume={() => void act(p, "resume")} />
               ))}
             </ul>
           ) : (
@@ -282,7 +286,7 @@ function NowRow({ p, today, busy, onAct }: { p: RefillPatient; today: string; bu
             onClick={() => onAct("remind")}
             icon={<Bell size={16} strokeWidth={1.75} aria-hidden="true" />}
           >
-            Reminded
+            Mark reminded
           </Button>
         )}
         <Button
@@ -293,25 +297,32 @@ function NowRow({ p, today, busy, onAct }: { p: RefillPatient; today: string; bu
           onClick={() => onAct("bought")}
           icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
         >
-          Bought
+          Mark bought
         </Button>
         <Button variant="ghost" size="sm" loading={pending("stop")} disabled={Boolean(busy)} onClick={() => onAct("stop")}>
-          Stopped
-          <span className="sr-only"> taking it</span>
+          Stop reminders
+          <span className="sr-only"> for {p.label}</span>
         </Button>
       </div>
     </li>
   );
 }
 
-function BriefRow({ p }: { p: RefillPatient }) {
+function BriefRow({ p, busy, onResume }: { p: RefillPatient; busy?: string | null; onResume?: () => void }) {
   const when = dueLabel(p);
   return (
-    <li className="flex items-baseline justify-between gap-3">
+    <li className="flex items-center justify-between gap-3">
       <span className="min-w-0">
         <span className="font-medium">{p.label}</span> <span className="text-muted">{p.brand}</span>
       </span>
-      <span className={cx("shrink-0", TONE[when.tone])}>{when.en}</span>
+      {p.status === "stopped" && onResume ? (
+        <Button variant="ghost" size="sm" loading={busy === `${p.patient_id}:resume`} disabled={Boolean(busy)} onClick={onResume}>
+          Restart reminders
+          <span className="sr-only"> for {p.label}</span>
+        </Button>
+      ) : (
+        <span className={cx("shrink-0", TONE[when.tone])}>{when.en}</span>
+      )}
     </li>
   );
 }

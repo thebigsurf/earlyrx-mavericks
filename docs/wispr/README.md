@@ -1,6 +1,6 @@
 # EarlyRx for the Wispr Flow hackathon
 
-The product is described in the repo [README](../../README.md). This folder holds the Round 2 material.
+The product is described in the repo [README](../../README.md). This folder holds the Round 2 material, which describes the 1 Dec build.
 
 | File | What is in it |
 | --- | --- |
@@ -27,11 +27,11 @@ Shops, orders, people and ASHA reports are simulated, because no open dataset ha
 | Need | Why | Where it goes |
 | --- | --- | --- |
 | `GEMINI_API_KEY` (optional) | Second reader for orders, transcription for browsers without speech recognition, natural Hindi and Marathi voice | `.env` locally, or the host's secret settings (Render environment, or Secret Manager on Cloud Run) |
-| A Render account (free) | Live link | `render.yaml` at the repo root |
+| A Render account (free, optional) | One way to host it | `render.yaml` at the repo root |
 | A Google Cloud project with billing on (optional) | Alternative host | `GOOGLE_CLOUD_PROJECT` for `infra/deploy.sh` |
 
 Without a key every step runs on browser speech and offline rules. With a key, warm the spoken lines once:
 `cd backend && python -m app.tts < ../data/demo/spoken_lines.tsv`. Lines never warmed use the browser's voice.
 
-The microphone needs HTTPS, which Render and Cloud Run both give by default. The live link runs on Render. The same Dockerfile runs on any host that serves a
+The microphone needs HTTPS, which Render and Cloud Run both give by default. The same Dockerfile runs on any host that serves a
 container on port 8080. Deploy with `infra/deploy.sh` (Cloud Run) or `render.yaml` (Render).

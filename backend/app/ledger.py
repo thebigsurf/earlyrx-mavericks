@@ -20,12 +20,13 @@ from typing import Any
 
 from .models import LedgerCustomer, LedgerDistributor, LedgerEntry, LedgerReport
 from .refill import FILLER, LABELS
+from .spoken import to_latin
 
 OVERDUE_DAYS = 30
 SEEDED = 6
 MAX_AMOUNT = 100_000
-SIM_NOTE = ("Simulated customers and entries; what you add is kept. The book stays on this screen and reminders are "
-            "drafted, not sent. Distributor dues are simulated too.")
+SIM_NOTE = ("Simulated customers and entries; what you add is kept. Names stay in this shop's book: never in a "
+            "distributor message, the audit log or the outbreak signal. Reminders are drafted, not sent. Distributor dues are simulated too.")
 
 
 @dataclass(frozen=True)
@@ -187,7 +188,10 @@ QUERY = re.compile(r"(kitna|kitne|kitni|how\s+much|balance|कितना|क�
 PAID = re.compile(r"(de\s+(diye|diya|gaye|gayi|gaya|gye)|\bdiye\b|jama\s+kar|\bpaid\b|chuka|lauta|wapas\s+kiy|"
                   r"दे\s+दिए|दे\s+दिये|दिए|जमा|चुका|लौटा|दिले)", re.IGNORECASE)
 # Words that only ever mean money coming back, even beside "udhaar" ("udhaar chuka diya", "udhaar ke 500 lauta diye").
-REPAID = re.compile(r"(jama\s+kar|\bpaid\b|chuka|lauta|wapas\s+(kiy|de|di)|जमा|चुका|लौटा|परत)", re.IGNORECASE)
+REPAID = re.compile(r"(jama\s+kar|\bpaid\b|chuka|lauta|wapas\s+(kiy|de|di)|\bkam\s+kar|\bghata|जमा|चुका|लौटा|परत|कम\s+कर)",
+                    re.IGNORECASE)
+# "galti se likha, hata do": taking an entry back is not something the voice line does; it asks instead.
+UNDO = re.compile(r"(galti|galat\s+likh|hata\s*do|hatao|cancel|undo|mita\s*do|गलती|हटा)", re.IGNORECASE)
 # "Rao ji NE ... de diye" is the customer paying; "Rao ji KO ... udhaar de diya" is the shop giving on credit.
 BY_CUSTOMER = re.compile(r"(?<!\w)ne(?!\w)|(?<![\u0900-\u097F])ने(?![\u0900-\u097F])", re.IGNORECASE)
 CREDIT = re.compile(r"(udhaar|udhar|udhari|likh\s+(do|lo|de|dena|lena)|khate\s+mein|khaate\s+mein|\bcredit\b|"
@@ -213,10 +217,71 @@ def mask_items(text: str, items: Iterable[str]) -> str:
     return COUNT.sub(lambda m: " " * len(m.group(0)), text)
 
 
+# Numbers that are never the amount: a room or flat, a date, a strength in mg ("Room 12 wale ka 100 udhaar").
+_NOT_AMOUNT = re.compile(r"(?i)\b(?:room|table|flat|house|ghar|kamra|kamre|bed|ward|block|sector|gali|plot|seat|token|"
+                         r"no\.?|number)\s*(?:no\.?|number)?\s*\d+[a-z]?\b|\b\d+\s*(?:tarikh|tareekh|tarik|date|th|st|nd|rd)\b"
+                         r"|\b\d+(?:\.\d+)?\s*mg\b")
+# "1 lakh", "5 sau", "2 hazaar": a digit with a Hindi scale word.
+_SCALE_OF = {**SCALE, "lakh": 100_000, "lac": 100_000, "लाख": 100_000}
+_NUMBER = rf"(\d[\d,]*)(?:\s*({'|'.join(_SCALE_OF)})(?![\w\u0900-\u097f]))?"
+_SCALED = re.compile(rf"(?i)\b(\d+)\s*({'|'.join(_SCALE_OF)})(?![\w\u0900-\u097f])")
+# Include the scale on the corrected amount, e.g. "200 nahi 3 sau" means 300.
+_CORRECTED = re.compile(r"(?i)\b\d[\d,]*\b[^\d]{0,24}?\b(?:nahi|nahin|nai|not|no|नहीं)[\s,]+(?:balki\s+)?" + _NUMBER)
+_OUT_OF = re.compile(r"(?i)\b\d[\d,]*\s*(?:me|mein|men|में)\s+(?:se|से)\s+" + _NUMBER)
+_GROUPED = re.compile(r"\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}")
+
+
+def _blank(src: str) -> str:
+    """The line with numbers that can't be the amount blanked out. Lengths are kept."""
+    return _NOT_AMOUNT.sub(lambda m: " " * len(m.group(0)), src.translate(DEVANAGARI))
+
+
+def _value(m: re.Match[str]) -> int:
+    return int(m.group(1).replace(",", "")) * _SCALE_OF.get((m.group(2) or "").lower(), 1)
+
+
+def _said_as(src: str) -> re.Match[str] | None:
+    """A correction ("200 nahi 300"), "730 me se 700" or a scale ("5 sau", "1 lakh"): the last one said."""
+    for pattern in (_CORRECTED, _OUT_OF, _SCALED):
+        found = list(pattern.finditer(src))
+        if found:
+            return found[-1]
+    return None
+
+
+def amounts_said(text: str, masked: str | None = None) -> list[int]:
+    """Amounts after corrections. Two entries with the same value still need clarification."""
+    src = _blank(masked if masked is not None else text)
+    if (m := _said_as(src)) is not None:
+        rest = src[:m.start()] + " " * (m.end() - m.start()) + src[m.end():]
+        others = [int(d.group(1).replace(",", "")) for d in DIGITS.finditer(rest)]
+        return [_value(m), *others]
+    money = list(MONEY.finditer(_blank(text)))
+    values = [int((m.group(1) or m.group(2)).replace(",", "")) for m in money]
+    if money and masked is None:
+        return values  # without an item mask the other numbers may be medicine strengths
+    for m in money:
+        src = src[:m.start()] + " " * len(m.group()) + src[m.end():]
+    values.extend(int(d.group(1).replace(",", "")) for d in DIGITS.finditer(src))
+    values.extend(n for n, _ in _word_amounts(src))
+    return values
+
+
 def amount_in(text: str, masked: str | None = None) -> tuple[int, str] | None:
     """The rupee amount said, and the words it was said in: money said as money ("₹240", "240 rupaye") first, then a
     bare number outside the medicines said, then Hindi number words ("do sau chalis", "dedh hazaar")."""
     text = text.translate(DEVANAGARI)
+    # The book stores whole rupees. Never read only the rupees or paise from "₹240.50" or "240.50 rupees".
+    plain = _blank(text)
+    if re.search(r"\d\.\d", plain) or any(not _GROUPED.fullmatch(n) for n in re.findall(r"\d[\d,]*,\d+", plain)):
+        return None
+    if len(amounts_said(text, masked)) > 1:
+        return None  # two amounts and no way to tell which: ask
+    if (m := _said_as(_blank(masked if masked is not None else text))) is not None:
+        n = _value(m)
+        return (n, text[m.start():m.end()].strip()) if 0 < n <= MAX_AMOUNT else None
+    text = _blank(text)
+    masked = _blank(masked) if masked is not None else None
     # Money said as money first ("₹240", "240 rupaye"), so the 650 in "Dolo 650" isn't taken for the amount.
     m = MONEY.search(text)
     if m:
@@ -227,8 +292,13 @@ def amount_in(text: str, masked: str | None = None) -> tuple[int, str] | None:
     if m:
         n = int(m.group(1).replace(",", ""))
         return (n, m.group(0).strip()) if 0 < n <= MAX_AMOUNT else None
+    amounts = _word_amounts(src)
+    return amounts[0] if len(amounts) == 1 and 0 < amounts[0][0] <= MAX_AMOUNT else None
+
+
+def _word_amounts(src: str) -> list[tuple[int, str]]:
     words = src.split()
-    best: tuple[int, int, int] | None = None  # (amount, start, end)
+    amounts: list[tuple[int, str]] = []
     i = 0
     while i < len(words):
         total, cur, j = 0.0, 0.0, i
@@ -243,15 +313,21 @@ def amount_in(text: str, masked: str | None = None) -> tuple[int, str] | None:
                 break
             j += 1
         n = int(total + cur)
-        if j > i and (total or n >= 10) and (best is None or n > best[0]):
-            best = (n, i, j)
+        if j > i and (total or n >= 10):
+            amounts.append((n, " ".join(words[i:j])))
         i = max(j, i + 1)
-    if best is None or not 0 < best[0] <= MAX_AMOUNT:
-        return None
-    return best[0], " ".join(words[best[1]:best[2]])
+    return amounts
+
+
+# "Rao ji minus 100", "plus 200": a sign, not a name. Credit or payment isn't clear from a sign, so it is asked.
+SIGNED = re.compile(r"(?<!\w)(minus|maainas|mainus|plus|plas|माइनस|मायनस|प्लस)(?!\w)|(?<![\w-])[-+−](?=\s*\d)", re.IGNORECASE)
 
 
 def intent(text: str) -> str:
+    if SIGNED.search(text) and not REPAID.search(text) and not CREDIT.search(text):
+        return "signed"
+    if UNDO.search(text):
+        return "unclear"
     if QUERY.search(text):
         return "balance"
     if REMIND.search(text):
@@ -266,9 +342,35 @@ def intent(text: str) -> str:
     return "credit" if amount_in(text) else "unclear"
 
 
+_DEVANAGARI_LETTER = re.compile(r"[ऀ-ॿ]")
+
+
+def _sound(word: str) -> str:
+    """A spelling-proof key for one word: "पाटील" and "Patil" both give "ptl", "मेहता" and "Mehta" "mht"."""
+    w = re.sub(r"[^a-z]", "", word.lower())
+    if not w:
+        return ""
+    key = w[0] + re.sub(r"[aeiouyh]", "", w[1:])
+    return re.sub(r"(.)\1+", r"\1", key)
+
+
+def sounds_like(a: str, b: str) -> bool:
+    """The same name written in two scripts ("पाटील काका" and "Patil kaka"). Only used across scripts."""
+    ka = [_sound(w) for w in to_latin(a).split()]
+    kb = [_sound(w) for w in to_latin(b).split()]
+    return bool(ka) and ka == kb
+
+
 def said_label(label: str, low: str) -> bool:
-    """The label said as whole words, so "Sharma" is not found inside "Sharma ji" and "Ram" not inside "Ramesh"."""
-    return re.search(rf"(?<!\w){re.escape(label.lower())}(?!\w)", low) is not None
+    """The label said as whole words, so "Sharma" is not found inside "Sharma ji" and "Ram" not inside "Ramesh".
+    A label written in one script is found when the line is in the other ("पाटील काका" said for "Patil kaka")."""
+    if re.search(rf"(?<!\w){re.escape(label.lower())}(?!\w)", low) is not None:
+        return True
+    if bool(_DEVANAGARI_LETTER.search(label)) == bool(_DEVANAGARI_LETTER.search(low)):
+        return False
+    want = [_sound(w) for w in to_latin(label).split()]
+    heard = [_sound(w) for w in to_latin(low).split()]
+    return bool(want) and any(heard[i:i + len(want)] == want for i in range(len(heard) - len(want) + 1))
 
 
 def candidates(text: str, accounts: dict[str, Account]) -> list[Account]:
@@ -287,6 +389,20 @@ def find(text: str, accounts: dict[str, Account]) -> Account | None:
     return hits[0] if len(hits) == 1 else None
 
 
+# What follows a name and is not part of it: "Patil kaka ne", "Patil kaka la", "पाटील काका यांचे", "Sharma ji owes".
+_PARTICLE_END = re.compile(r"\s+(?:ne|la|na|chi|cha|che|yanche|yancha|yanchi|owes|has|ka|ki|ke|ko|wale|wala|wali|ने|ला|"
+                           r"यांचे|यांचा|यांची|चे|चा|ची|का|की|के|को)$", re.IGNORECASE)
+_NOT_A_LABEL = frozenset({"aunty", "auntie", "kaka", "kaki", "ji", "uncle", "bhai", "bhaiya", "didi", "tai", "sahab",
+                          "saab", "madam", "sir", "add", "customer", "patient", "woh", "wo", "unka", "inka", "yeh",
+                          "ye", "mera", "meri", "uska", "uski"})
+
+
+def adds_only_titles(name: str, label: str) -> bool:
+    """"Khan sahab ji" is Khan sahab: the label said in full with a title after it, not someone new."""
+    said, known = name.lower().split(), label.lower().split()
+    return len(said) > len(known) and said[:len(known)] == known and all(w in _NOT_A_LABEL for w in said[len(known):])
+
+
 def name_before(text: str, said: str, masked: str | None = None) -> str:
     """A new customer's label: what was said before the amount or the first medicine ("Mehta aunty ka 240 ..." and
     "Mehta aunty ka Dolo aur ORS, 120 rupaye" both give "Mehta aunty")."""
@@ -294,16 +410,19 @@ def name_before(text: str, said: str, masked: str | None = None) -> str:
     cuts = [text.lower().find(said.lower()) if said else -1]
     if masked is not None:
         cuts.append(next((k for k, (a, b) in enumerate(zip(text, masked)) if a != b), -1))
+    if (odd := _NOT_AMOUNT.search(text)) is not None:
+        cuts.append(odd.start())  # "Sharma ji ka 3 tarikh ko 200": the name ends before the date
     i = min((c for c in cuts if c >= 0), default=-1)
     head = text[:i].strip() if i > 0 else ""
     while True:
-        cleaned = FILLER.sub("", head).strip()
+        cleaned = _PARTICLE_END.sub("", FILLER.sub("", head)).strip()
         if cleaned == head:
             break
         head = cleaned
-    head = re.sub(r"^(aur|and|और)\s+", "", head, flags=re.IGNORECASE)
-    if not head or len(head) > 40 or any(ch.isdigit() for ch in head) or CREDIT.search(head):
-        return ""
+    head = re.sub(r"^(aur|and|और|add|likho|likh\s+do)\s+", "", head, flags=re.IGNORECASE)
+    if not head or len(head) > 40 or any(ch.isdigit() for ch in head) or CREDIT.search(head) \
+            or head.lower() in _NOT_A_LABEL:
+        return ""  # "aunty ka 100" or "ji ka 100" names nobody: ask whose
     words = head.split()
     return " ".join(w.capitalize() if k == 0 and w.isascii() and w.islower() else w for k, w in enumerate(words))
 
@@ -328,6 +447,23 @@ def reply(action: str, lang: str, label: str = "", amount: int = 0, balance: int
     if action == "overpaid":
         return (f"{label} only owes {_rs(balance)}. How much did they pay?" if en
                 else f"{label} ka sirf {_rs(balance)} baaki hai. Kitne diye?")
+    if action == "two_amounts":
+        return ("I heard two amounts. Please say one entry at a time, with one amount." if en
+                else "Do rakam suni. Ek baar mein ek hisaab, ek rakam ke saath boliye.")
+    if action == "check_credit":
+        return (f"Write this? {label}, {_rs(amount)} on credit, {_rs(balance)} pending in all." if en
+                else f"Ye likhun? {label}, {_rs(amount)} udhaar. Kul {_rs(balance)} baaki ho jayega.")
+    if action == "check_paid":
+        tail = ("settled" if en else "hisaab saaf") if balance <= 0 else (
+            f"{_rs(balance)} left" if en else f"{_rs(balance)} baaki rahega")
+        return (f"Write this? {label} paid {_rs(amount)}, {tail}." if en
+                else f"Ye likhun? {label} ne {_rs(amount)} diye, {tail}.")
+    if action == "signed":  # label holds the name if one was heard
+        if en:
+            return (f"Did {label or 'they'} pay {_rs(amount)} back, or is it {_rs(amount)} more on credit? "
+                    f"Say \"paid\" or \"udhaar\" with the name.")
+        return (f"{label + ' ne' if label else 'Unhone'} {_rs(amount)} diye, ya {_rs(amount)} aur udhaar likhna hai? "
+                f"Naam ke saath \"diye\" ya \"udhaar\" boliye.")
     if action == "no_amount":
         return "How much?" if en else "Kitne rupaye?"
     if action == "which":  # label holds the names that fit, joined

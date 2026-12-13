@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import mimetypes
 import os
+from datetime import timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
@@ -13,7 +14,10 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from . import __version__, realdata
 from .context import AppContext
 from .errors import AppError, BadRequest, NotFound
+from .export import order_csv
 from .fieldnote import FieldNote, FieldNoteRequest, SavedFieldNote
+from .followup import fold_addons
+from .followup import router as followup_router
 from .learned import apply_learned
 from .models import (
     ActionApproved,
@@ -32,7 +36,6 @@ from .models import (
     Metrics,
     OrderCreate,
     OrderCreated,
-    OrderLine,
     OrderRecord,
     ParsedOrder,
     RadarItem,
@@ -53,18 +56,14 @@ from .models import (
     SwapRequest,
     Telemetry,
 )
-from .parsing import MAX_MEDIA_BYTES, SUFFIX_BY_MIME, Upload, detect_mime, parse_order, prepare_audio
+from .parsing import MAX_MEDIA_BYTES, Upload, detect_mime, parse_order, prepare_audio
 from .provenance import DataSources, load_sources
 from .ratelimit import client_ip
 from .store import LocalStore
-from .talkback import Clarification, ClarifyRequest, ClarifyResult, clarify
+from .talkback import Clarification, ClarifyRequest, ClarifyResult, HeardLine, clarify
 from .tts import MAX_CHARS as SPEAK_MAX_CHARS
 from .tts import cached as cached_speech
 from .tts import spoken
-from .readback import read_back
-from .followup import fold_addons
-from .followup import router as followup_router
-from .reply import ReplyRequest, ReplyResult, understand
 from .voice import (
     AskAnswer,
     AskRequest,
@@ -79,6 +78,7 @@ from .voice import (
 
 router = APIRouter(prefix="/api")
 _CLARIFICATIONS = TypeAdapter(list[Clarification])
+_HEARD = TypeAdapter(list[HeardLine])
 
 
 def ctx(request: Request) -> AppContext:
@@ -96,8 +96,7 @@ def _upload(file: UploadFile | None) -> Upload | None:
 
 def throttle(request: Request) -> None:
     """Dependency for endpoints that can spend Gemini money: a per-IP sliding window (429 with Retry-After)."""
-    c = ctx(request)
-    c.limiter.check(client_ip(request, trusted_proxy=c.settings.trusted_proxy))
+    ctx(request).limiter.check(client_ip(request))
 
 
 def throttle_if_live(request: Request) -> None:
@@ -115,8 +114,9 @@ def health(request: Request) -> Health:
     c = ctx(request)
     return Health(
         status="ok", model_fast=c.settings.model_fast[0], model_reason=c.settings.model_reason[0],
-        storage=c.settings.storage, signal_backend=c.settings.signal_backend, offline=c.gemini.offline,
-        version=__version__,
+        storage="local" if isinstance(c.store, LocalStore) else c.settings.storage,
+        signal_backend=c.settings.signal_backend, offline=c.gemini.offline, speech=c.settings.speech_engine,
+        version=__version__, demo_day=(c.signal.engine.as_of + timedelta(days=1)).isoformat(),
     )
 
 
@@ -181,13 +181,7 @@ def _media_response(request: Request, message_id: str) -> FileResponse:
     path = services.message_media_path(item)
     if path is None:
         raise NotFound("Media file", item["media"])
-    if item.get("media_file"):
-        # An upload is served as the type it was checked to be when it arrived, never one guessed from its name.
-        stored = item.get("mime_type")
-        media_type = stored if stored in SUFFIX_BY_MIME else "application/octet-stream"
-    else:
-        media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"  # a bundled sample
-    return FileResponse(path, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"})
+    return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream")
 
 
 @router.get("/inbox/{message_id}/media")
@@ -208,10 +202,14 @@ def chemist_send(
     file: UploadFile | None = File(default=None),
     text: str | None = Form(default=None),
     clarifications: str | None = Form(default=None, max_length=20000),
-) -> dict[str, str]:
+    send_key: str | None = Form(default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]{6,64}$"),
+    heard: str | None = Form(default=None, max_length=20000),
+) -> dict[str, Any]:
     """A chemist sends an order; it appears as a new message in the distributor inbox.
 
     `clarifications` is a JSON list of what the chemist settled by voice ({raw_text, sku_id, answer}), from talk-back.
+    `send_key` is the phone's id for this send: a retry with the same key gets the first receipt back, not a second
+    order. `heard` is a JSON list of {sku_id, qty}: the read-back the chemist confirmed, the only order that is billed.
     """
     answers: list[Clarification] | None = None
     if clarifications:
@@ -219,7 +217,13 @@ def chemist_send(
             answers = _CLARIFICATIONS.validate_json(clarifications)
         except ValidationError as err:
             raise BadRequest("clarifications must be a JSON list of {raw_text, sku_id, answer}.") from err
-    return ctx(request).services.send_from_chemist(chemist_id, _upload(file), text, answers)
+    confirmed: list[HeardLine] | None = None
+    if heard:
+        try:
+            confirmed = _HEARD.validate_json(heard)
+        except ValidationError as err:
+            raise BadRequest("heard must be a JSON list of {sku_id, qty}.") from err
+    return ctx(request).services.send_from_chemist(chemist_id, _upload(file), text, answers, send_key, confirmed)
 
 
 @router.get("/chemist/reorder", response_model=ReorderSuggestion)
@@ -331,6 +335,19 @@ def orders_create(request: Request, body: OrderCreate) -> OrderCreated:
 @router.get("/orders", response_model=list[OrderRecord])
 def orders_list(request: Request, limit: int = Query(default=50, ge=1, le=500)) -> list[dict[str, Any]]:
     return list(reversed(ctx(request).store.list_orders()))[:limit]
+
+
+@router.get("/orders/{order_id}/export.csv", responses={200: {"content": {"text/csv": {}}}})
+def orders_export_csv(request: Request, order_id: str) -> Response:
+    """An approved order as a CSV file for the distributor's billing software (an export; nothing is sent there)."""
+    c = ctx(request)
+    order = next((o for o in c.store.list_orders() if o.get("order_id") == order_id), None)
+    if order is None:
+        raise NotFound("Order", order_id)
+    safe_id = "".join(ch for ch in order_id if ch.isalnum() or ch in "-_")
+    return Response(order_csv(order, c.catalogue, c.ref.chemist(order["chemist_id"])),
+                    media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="earlyrx-{safe_id}.csv"'})
 
 
 @router.get("/telemetry", response_model=Telemetry)
@@ -450,11 +467,8 @@ def asha_report(
     file: UploadFile | None = File(default=None),
     text: str | None = Form(default=None),
     replaces: str | None = Form(default=None, max_length=64),
-    draft: bool = Form(default=False),
 ) -> AshaReportResult:
-    """With draft=true the report is only read back: nothing is saved or counted until she says haan."""
-    return ctx(request).services.asha_report(asha_id, locality_id, _upload(file), text, replaces=replaces,
-                                             draft=draft)
+    return ctx(request).services.asha_report(asha_id, locality_id, _upload(file), text, replaces=replaces)
 
 
 # ---------------------------------------------------------------------- voice
@@ -482,12 +496,8 @@ def voice_preview(request: Request, body: PreviewRequest) -> ParsedOrder:
     chemist = c.ref.chemist(body.chemist_id)
     if chemist is None:
         raise NotFound("Chemist", body.chemist_id)
-    parsed = apply_learned(c.store, c.catalogue, parse_order(c.gemini, c.catalogue, chemist, text=body.text))
-    lang = parsed.language
-    if lang == "en" and chemist.get("language") in ("hi", "mr") and not any(ln.status == "matched" for ln in parsed.lines):
-        # "Xyzabc 200 teen patta" from a Hindi shop has no English in it: answer in the shop's own language.
-        lang = chemist["language"]
-    return parsed.model_copy(update={"readback": read_back(parsed.lines, lang, c.catalogue)})
+    parsed = c.services.repeat_aware(chemist, body.text, lambda t: parse_order(c.gemini, c.catalogue, chemist, text=t))
+    return c.services.explain(apply_learned(c.store, c.catalogue, parsed))
 
 
 @router.post("/voice/clarify", response_model=ClarifyResult, dependencies=[Depends(throttle_if_live)])
@@ -496,29 +506,6 @@ def voice_clarify(request: Request, body: ClarifyRequest) -> ClarifyResult:
     Rules first; with a key, Gemini reads an answer the rules could not, choosing only among the offered options."""
     c = ctx(request)
     return clarify(c.catalogue, body, c.gemini)
-
-
-@router.post("/voice/reply", response_model=ReplyResult)
-def voice_reply(request: Request, body: ReplyRequest) -> ReplyResult:
-    """What the chemist's reply to the read-back means: yes, no, "galat hai", "samajh nahi aaya", or a change such as
-    "ORS paanch nahi, das" (one line changed, the rest kept). Silence is never an answer. Rules only, no key needed."""
-    return understand(ctx(request).catalogue, body)
-
-
-class ReadBackRequest(BaseModel):
-    lines: list[OrderLine] = Field(default_factory=list, max_length=60)
-    lang: Literal["hi", "mr", "en"] = "hi"
-
-
-class ReadBack(BaseModel):
-    text: str
-    lang: str
-
-
-@router.post("/voice/readback", response_model=ReadBack)
-def voice_readback(request: Request, body: ReadBackRequest) -> ReadBack:
-    """The read-back sentence for the order as it stands now (after edits), counts in spoken words."""
-    return ReadBack(text=read_back(body.lines, body.lang, ctx(request).catalogue), lang=body.lang)
 
 
 class SpeakRequest(BaseModel):
@@ -532,7 +519,7 @@ def voice_speak(request: Request, body: SpeakRequest) -> Response:
     here (no key and not pre-warmed, or the model failed): the browser reads it with its own voice."""
     c = ctx(request)
     audio = cached_speech(c.gemini, body.text, body.lang)
-    if audio is None and not c.gemini.offline:
+    if audio is None and c.settings.speech_live:
         throttle(request)
         audio = spoken(c.gemini, body.text, body.lang)
     if audio is None:

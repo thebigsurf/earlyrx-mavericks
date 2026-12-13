@@ -21,9 +21,6 @@ const FOCUSABLE =
 export function Modal({ open, title, onClose, children, variant = "dialog", titleLang, width = "max-w-lg" }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const returnRef = useRef<HTMLElement | null>(null);
-  // Held in a ref so a parent re-render (an inline onClose) does not re-run the effect and steal focus.
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -37,7 +34,7 @@ export function Modal({ open, title, onClose, children, variant = "dialog", titl
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onCloseRef.current();
+        onClose();
         return;
       }
       if (e.key !== "Tab" || !panel) return;
@@ -59,7 +56,7 @@ export function Modal({ open, title, onClose, children, variant = "dialog", titl
       root?.removeAttribute("inert");
       returnRef.current?.focus();
     };
-  }, [open]);
+  }, [open, onClose]);
 
   if (!open) return null;
 

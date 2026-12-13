@@ -11,7 +11,7 @@ import math
 import threading
 import time
 import uuid
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
@@ -97,14 +97,23 @@ class UsageLedger:
         self._clock = clock or (lambda: datetime.now(IST))
         self._lock = threading.Lock()
         self._rows: deque[dict[str, Any]] = deque(maxlen=MAX_KEPT)
+        # The bounded telemetry window may evict today's spend or this month's free searches.
+        self._daily_spend: Counter[str] = Counter()
+        self._monthly_searches: Counter[str] = Counter()
         if store is not None:
             try:
-                for row in store.list_ai_usage()[-MAX_KEPT:]:
-                    self._rows.append(row)
+                for row in store.list_ai_usage():
+                    self._remember(row)
             except Exception:  # a store without the collection must not stop the app
                 pass
 
     # ------------------------------------------------------------------ writing
+
+    def _remember(self, row: dict[str, Any]) -> None:
+        self._rows.append(row)
+        self._daily_spend[row["day"]] += row["cost_inr"]
+        if row.get("grounded") and not row.get("error_code") and not row.get("disk_cache_hit"):
+            self._monthly_searches[row["day"][:7]] += 1
 
     def record(self, *, job: str, model: str, requested_model: str = "", tokens: dict[str, int] | None = None,
                latency_ms: int = 0, queue_ms: int = 0, attempt: int = 1, disk_cache_hit: bool = False,
@@ -116,9 +125,7 @@ class UsageLedger:
         with self._lock:
             paid_grounding = False
             if grounded and not error_code and not disk_cache_hit:
-                used = sum(1 for r in self._rows if r.get("grounded") and not r.get("error_code")
-                           and not r.get("disk_cache_hit") and r["day"].startswith(month))
-                paid_grounding = used >= GROUNDING_FREE_PER_MONTH
+                paid_grounding = self._monthly_searches[month] >= GROUNDING_FREE_PER_MONTH
             usd = 0.0 if disk_cache_hit else cost_usd(model, tok, paid_grounding)
             row = {
                 "id": uuid.uuid4().hex[:12], "ts": now.isoformat(timespec="seconds"), "day": now.strftime("%Y-%m-%d"),
@@ -131,7 +138,7 @@ class UsageLedger:
                 "grounded": grounded, "sources": sources, "cost_usd": round(usd, 6),
                 "cost_inr": round(usd * self.usd_inr, 4), "price_listed": price_for(model).listed,
             }
-            self._rows.append(row)
+            self._remember(row)
         if self.store is not None:
             try:
                 self.store.add_ai_usage(row)
@@ -144,7 +151,7 @@ class UsageLedger:
     def spent_today_inr(self) -> float:
         today = self._clock().strftime("%Y-%m-%d")
         with self._lock:
-            return sum(r["cost_inr"] for r in self._rows if r["day"] == today)
+            return round(self._daily_spend[today], 4)
 
     def over_budget(self) -> bool:
         return self.budget_inr > 0 and self.spent_today_inr() >= self.budget_inr

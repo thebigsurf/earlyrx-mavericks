@@ -37,12 +37,3 @@ export function useTheme(): { theme: Theme; toggle: () => void; setTheme: (t: Th
 
   return { theme, toggle, setTheme };
 }
-
-/** The ASHA view starts in the light theme (bright ambient light) unless she has chosen otherwise. */
-export function applyAshaDefaultTheme(): void {
-  if (!readStored(KEY)) document.documentElement.setAttribute("data-theme", "light");
-}
-
-export function releaseAshaDefaultTheme(): void {
-  if (!readStored(KEY)) document.documentElement.removeAttribute("data-theme");
-}

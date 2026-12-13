@@ -30,6 +30,8 @@ export interface OrderLine {
   /** What the chemist said when EarlyRx asked about this line by voice. */
   chemist_answer?: string | null;
   learned?: boolean;
+  /** How this line was decided: catalogue match, runner-up, confidence sum. */
+  how?: string[];
 }
 
 export interface ParsedOrder {
@@ -43,6 +45,8 @@ export interface ParsedOrder {
   model: string;
   latency_ms: number;
   cached?: boolean;
+  /** How the whole order was decided: reader, guards, fallbacks. */
+  decided?: string[];
   /** What the chemist changed after sending (app/followup.py), on the clerk's order. */
   followup?: import("./lib/followup").FollowUpNote | null;
   removed_lines?: { brand?: string | null; raw_text?: string }[];
@@ -233,6 +237,14 @@ export interface PinDetail {
   level: Level;
   today: number;
   ewma?: EwmaCheck | null;
+  /** What `ratio` compares: the last `window_days` days (recent_units) against the usual for those days
+   * (recent_baseline), which is ratio_raw, divided by chronic_factor. `today` against `baseline_today` is one day. */
+  window_days?: number;
+  recent_units?: number;
+  recent_baseline?: number;
+  ratio_raw?: number;
+  chronic_factor?: number;
+  baseline_today?: number;
 }
 
 export interface ReportSummary {
@@ -433,7 +445,10 @@ export interface Health {
   storage: string;
   signal_backend: string;
   offline: boolean;
+  /** Who speaks new talk-back lines: "openrouter", "sarvam", "gemini", or "browser" (this device's own voice). */
+  speech?: string;
   version?: string;
+  demo_day?: string;
 }
 
 export interface Telemetry {
@@ -530,10 +545,23 @@ export interface AshaDay {
   reports: number;
 }
 
+/** One line of the order as billed: the read-back the chemist heard and confirmed. */
+export interface ReceiptLine {
+  sku_id: string;
+  name: string;
+  qty: number;
+}
+
+export interface HeardLine {
+  sku_id: string;
+  qty: number;
+}
+
 export interface ChemistSendResult {
   message_id: string;
-  status: string;
-  warning?: string;
+  /** "already_sent" when a retry found the first send: nothing was ordered twice. */
+  status: "new" | "already_sent" | string;
+  receipt?: ReceiptLine[];
 }
 
 // ---------------------------------------------------------------- AI usage ledger (GET /api/ai/usage)
@@ -640,7 +668,7 @@ export interface DataSources {
 
 /** Talk-back: one question to the chemist about an unsure line, or the line resolved from their answer. */
 export interface ClarifyResult {
-  outcome: "ask" | "resolved" | "skipped";
+  outcome: "ask" | "resolved" | "skipped" | "removed";
   question: string;
   options: Alternative[];
   line: OrderLine | null;
@@ -778,6 +806,10 @@ export interface SplitPlan {
 export interface SplitItem {
   sku_id: string;
   qty: number;
+  /** Set only when the chemist's slip held the line, so the distributor's clerk sees it held for the same reason. */
+  status?: "uncertain" | "unknown";
+  reason?: string;
+  raw_text?: string;
 }
 
 export interface SplitSent {
@@ -959,10 +991,10 @@ export interface RefillReport {
   stock_ordered_on?: string | null;
 }
 
-export type RefillAction = "bought" | "remind" | "stop";
+export type RefillAction = "bought" | "remind" | "stop" | "resume";
 
 export interface RefillVoiceResult {
-  action: RefillAction | "add" | "unclear";
+  action: RefillAction | "add" | "already" | "unclear" | "check";
   patient: RefillPatient | null;
   reply: string;
   report: RefillReport;
@@ -1014,7 +1046,7 @@ export interface LedgerReport {
 }
 
 export interface LedgerVoiceResult {
-  action: "credit" | "paid" | "balance" | "remind" | "unclear";
+  action: "credit" | "paid" | "balance" | "remind" | "unclear" | "check";
   customer: LedgerCustomer | null;
   reply: string;
   report: LedgerReport;

@@ -31,14 +31,17 @@ export function SeasonStrip({ season, label }: { season: SeasonContext; label: s
           </div>
         ))}
       </div>
-      <table className="sr-only">
-        <caption>Outbreak reports by month</caption>
-        <tbody>
-          {season.by_month.map((n, i) => (
-            <tr key={i}><th scope="row">{MONTH_NAMES[i]}</th><td>{n}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A table ignores the 1px clip of sr-only and would stretch the page, so the wrapper carries it. */}
+      <div className="sr-only">
+        <table>
+          <caption>Outbreak reports by month</caption>
+          <tbody>
+            {season.by_month.map((n, i) => (
+              <tr key={i}><th scope="row">{MONTH_NAMES[i]}</th><td>{n}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="m-0 text-xs text-muted">Source: {season.source}. Real public data; the order counts above are simulated.</p>
     </section>
   );

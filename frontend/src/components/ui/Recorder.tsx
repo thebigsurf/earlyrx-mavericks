@@ -48,6 +48,7 @@ export function useRecorder(maxSeconds: number, onRecorded: (audio: RecordedAudi
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
+  const request = useRef(0);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -56,9 +57,17 @@ export function useRecorder(maxSeconds: number, onRecorded: (audio: RecordedAudi
   const startedAt = useRef(0);
   const cb = useRef(onRecorded);
   cb.current = onRecorded;
-  const mounted = useRef(true);
 
   const cleanup = useCallback(() => {
+    // Reset or navigation may happen while permission is pending or after stop but before onstop.
+    request.current += 1;
+    const rec = recRef.current;
+    recRef.current = null;
+    if (rec) {
+      rec.onstop = null;
+      rec.ondataavailable = null;
+      if (rec.state !== "inactive") rec.stop();
+    }
     window.clearInterval(timerRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -67,20 +76,7 @@ export function useRecorder(maxSeconds: number, onRecorded: (audio: RecordedAudi
     setAnalyser(null);
   }, []);
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      // Leaving the screen must not fire onstop later (a stale transcribe/submit) or leave the mic on.
-      const rec = recRef.current;
-      if (rec) {
-        rec.onstop = null;
-        rec.ondataavailable = null;
-        if (rec.state !== "inactive") rec.stop();
-      }
-      cleanup();
-    };
-  }, [cleanup]);
+  useEffect(() => cleanup, [cleanup]);
 
   const buzz = useCallback(() => {
     if (haptic && "vibrate" in navigator) navigator.vibrate(30);
@@ -97,32 +93,43 @@ export function useRecorder(maxSeconds: number, onRecorded: (audio: RecordedAudi
       setStatus("unsupported");
       return;
     }
+    if (recRef.current) return;
+    const id = ++request.current;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (err) {
-      if (!mounted.current) return;
+      if (request.current !== id) return;
       const name = err instanceof DOMException ? err.name : "";
       setStatus(name === "NotFoundError" || name === "OverconstrainedError" ? "unsupported" : "denied");
       return;
     }
-    if (!mounted.current) {
-      // Unmounted while the permission prompt was open: release the mic at once.
-      stream.getTracks().forEach((t) => t.stop());
+    if (request.current !== id) {
+      stream.getTracks().forEach((track) => track.stop());
       return;
     }
     streamRef.current = stream;
     chunks.current = [];
-    const rec = new MediaRecorder(stream, { mimeType: mime });
-    recRef.current = rec;
-
-    const AudioCtx = window.AudioContext;
-    const ctx = new AudioCtx();
-    ctxRef.current = ctx;
-    const node = ctx.createAnalyser();
-    node.fftSize = 256;
-    ctx.createMediaStreamSource(stream).connect(node);
-    setAnalyser(node);
+    let rec: MediaRecorder;
+    try {
+      rec = new MediaRecorder(stream, { mimeType: mime });
+      recRef.current = rec;
+      rec.start(250);
+    } catch {
+      cleanup();
+      setStatus("unsupported");
+      return;
+    }
+    try {
+      const ctx = new window.AudioContext();
+      ctxRef.current = ctx;
+      const node = ctx.createAnalyser();
+      node.fftSize = 256;
+      ctx.createMediaStreamSource(stream).connect(node);
+      setAnalyser(node);
+    } catch {
+      // The waveform is optional. Recording still works without Web Audio.
+    }
 
     rec.ondataavailable = (e: BlobEvent): void => {
       if (e.data.size > 0) chunks.current.push(e.data);
@@ -139,7 +146,6 @@ export function useRecorder(maxSeconds: number, onRecorded: (audio: RecordedAudi
     };
 
     startedAt.current = Date.now();
-    rec.start(250);
     buzz();
     setSeconds(0);
     setStatus("recording");
@@ -153,11 +159,6 @@ export function useRecorder(maxSeconds: number, onRecorded: (audio: RecordedAudi
   }, [buzz, cleanup, maxSeconds, stop]);
 
   const reset = useCallback(() => {
-    const rec = recRef.current;
-    if (rec && rec.state !== "inactive") {
-      rec.onstop = null;
-      rec.stop();
-    }
     cleanup();
     setSeconds(0);
     setStatus(canRecord() ? "idle" : "unsupported");

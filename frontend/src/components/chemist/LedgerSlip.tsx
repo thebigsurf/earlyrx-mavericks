@@ -16,7 +16,7 @@ const EXAMPLES: [string, string] = ["Rao ji ka 240 udhaar likh do", "Kulkarni au
 /**
  * The udhaar book, kept by voice instead of in a notebook: who owes the shop what and since when, a polite settle-up
  * note in the customer's language for anyone a month or more behind, and what customers owe set against what the shop
- * owes its distributors. The book stays on this screen; no name or amount reaches the distributor or the signal.
+ * owes its distributors. Names stay in the shop's book; no name or amount reaches the distributor or the signal.
  */
 export function LedgerSlip({ chemistId, lang }: { chemistId: string; lang: Lang }) {
   const toast = useToast();
@@ -24,11 +24,12 @@ export function LedgerSlip({ chemistId, lang }: { chemistId: string; lang: Lang 
   const [busy, setBusy] = useState<string | null>(null);
   const [all, setAll] = useState(false);
 
-  const say = async (line: string): Promise<Heard | null> => {
+  // Anything that writes is read back first ("check"); the shop's yes sends the same words again to save them.
+  const say = async (line: string, confirmed = false): Promise<Heard | null> => {
     try {
-      const res = await api.ledgerVoice(chemistId, line);
+      const res = await api.ledgerVoice(chemistId, line, !confirmed);
       book.setData(res.report);
-      return { reply: res.reply, ok: res.action !== "unclear" };
+      return { reply: res.reply, ok: res.action !== "unclear", confirm: res.action === "check" };
     } catch (err) {
       toast.show("error", `Couldn't update the udhaar book. ${toApiError(err).message}`);
       return null;

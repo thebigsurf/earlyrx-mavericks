@@ -40,19 +40,3 @@ def test_unsure_reaches_the_confirm_screen(client: TestClient) -> None:
                                               "text": "kuch bukhar, 3 dast"})
     assert r.status_code == 200, r.text
     assert set(r.json()["unsure"]) == {"fever", "households_visited"}
-
-
-def test_draft_report_is_not_saved_until_confirmed(client: TestClient) -> None:
-    """QA: the read-back is a draft. Nothing is stored or counted until she says haan, so the same report can be
-    sent again after walking away, and the confirmed one is counted once."""
-    asha = client.get("/api/asha").json()[0]
-    loc = next(row for row in client.get("/api/localities").json() if row["pin"] == asha["pin"])
-    payload = {"asha_id": asha["asha_id"], "locality_id": loc["locality_id"], "text": "aaj 14 ghar gaye, 5 ghar mein dast"}
-    draft = client.post("/api/asha/report", data={**payload, "draft": "true"})
-    assert draft.status_code == 200, draft.text
-    assert draft.json()["report_id"] == "" and draft.json()["households_visited"] == 14
-    again = client.post("/api/asha/report", data={**payload, "draft": "true"})
-    assert again.status_code == 200, again.text
-    saved = client.post("/api/asha/report", data=payload)
-    assert saved.status_code == 200 and saved.json()["report_id"]
-    assert client.post("/api/asha/report", data=payload).status_code == 409

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { cx } from "../../lib/format";
 import { toApiError, useAsync } from "../../lib/hooks";
-import { clampQty, dueLabel, promptedFor, toSendLines } from "../../lib/reorder";
+import { clampQty, dueLabel, promptedFor, toSendLines, typedQty } from "../../lib/reorder";
 import type { ReorderLine } from "../../types";
 import { Button, IconButton } from "../ui/Button";
 import { useToast } from "../ui/Toast";
@@ -14,7 +14,7 @@ import { useToast } from "../ui/Toast";
  * the next few days at the shop's own rate, plus a capped extra where an alert covers the shop's pin code. The extra
  * is shown apart from the usual amount, and is left out of the outbreak signal if the chemist sends it.
  */
-export function ReorderSlip({ chemistId, area }: { chemistId: string; area: string }) {
+export function ReorderSlip({ chemistId, area, canOpenInbox = false }: { chemistId: string; area: string; canOpenInbox?: boolean }) {
   const toast = useToast();
   const navigate = useNavigate();
   const suggestion = useAsync((s) => api.reorder(chemistId, s), [chemistId]);
@@ -36,10 +36,11 @@ export function ReorderSlip({ chemistId, area }: { chemistId: string; area: stri
     try {
       const res = await api.sendReorder(chemistId, toSend);
       setSent({ messageId: res.message_id, units, extra });
-      toast.show("success", "Sent. It is in the distributor's inbox, already read.", {
-        label: "Open the inbox",
-        onClick: () => navigate(`/distributor/inbox?msg=${encodeURIComponent(res.message_id)}`),
-      });
+      toast.show(
+        "success",
+        "Sent. It is in the distributor's inbox, already read.",
+        canOpenInbox ? { label: "Open the inbox", onClick: () => navigate(`/distributor/inbox?msg=${encodeURIComponent(res.message_id)}`) } : undefined,
+      );
     } catch (err) {
       toast.show("error", `Could not send. ${toApiError(err).message} Your quantities are kept; try again.`);
     } finally {
@@ -137,14 +138,17 @@ export function ReorderSlip({ chemistId, area }: { chemistId: string; area: stri
               {sent.units} units in the distributor&apos;s inbox, already read.
               {sent.extra > 0 && ` ${sent.extra} of them were the alert extra, kept out of the illness count.`}
             </p>
-            <Button variant="ghost" className="-ml-3" onClick={() => navigate(`/distributor/inbox?msg=${encodeURIComponent(sent.messageId)}`)}>
-              Open the inbox
-            </Button>
+            {canOpenInbox && (
+              <Button variant="ghost" className="-ml-3" onClick={() => navigate(`/distributor/inbox?msg=${encodeURIComponent(sent.messageId)}`)}>
+                Open the inbox
+              </Button>
+            )}
           </>
         ) : (
           <>
             <Button
               size="lg"
+              variant="secondary"
               className="w-full sm:w-auto"
               icon={<Send size={18} strokeWidth={1.75} aria-hidden="true" />}
               loading={sending}
@@ -161,10 +165,10 @@ export function ReorderSlip({ chemistId, area }: { chemistId: string; area: stri
       </div>
 
       {sent && (
-        <span className="stamp stamp-press pointer-events-none absolute bottom-3 right-4 text-stamp" aria-hidden="true">
+        <span className="stamp stamp-press pointer-events-none absolute bottom-3 right-4 text-normal" aria-hidden="true">
           <span className="text-2xl">Sent</span>
           <span lang="hi" className="text-sm">
-            भेजा
+            भेज दिया
           </span>
         </span>
       )}
@@ -226,7 +230,7 @@ function SlipLine({
               pattern="[0-9]*"
               value={qty}
               disabled={locked}
-              onChange={(e) => onQty(line.sku_id, Number(e.target.value.replace(/\D/g, "") || 0))}
+              onChange={(e) => onQty(line.sku_id, typedQty(e.target.value))}
             />
           </label>
           <IconButton label={`One more ${line.unit}`} disabled={locked} onClick={() => onQty(line.sku_id, qty + 1)} className="border border-border">

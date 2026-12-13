@@ -1,27 +1,81 @@
-import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
+import { Route, Routes, useParams } from "react-router-dom";
 import { Shell } from "./components/Shell";
 import { Skeleton } from "./components/ui/States";
 import { ToastProvider } from "./components/ui/Toast";
 import { HomeRedirect, RequireAuth, RequireWorkspace } from "./components/Guards";
+import { PublicOrShell } from "./components/PublicFrame";
 import { AuthProvider } from "./lib/AuthContext";
 import { RefDataProvider } from "./lib/refdata";
 import { About } from "./pages/About";
 import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { Privacy } from "./pages/Privacy";
 
 // Leaflet is heavy, so the officer screens load only when someone opens them.
-const Officer = lazy(() => import("./pages/Officer").then((m) => ({ default: m.Officer })));
-const AlertDetail = lazy(() => import("./pages/AlertDetail").then((m) => ({ default: m.AlertDetail })));
-const Chemist = lazy(() => import("./pages/Chemist").then((m) => ({ default: m.Chemist })));
-const Patient = lazy(() => import("./pages/Patient").then((m) => ({ default: m.Patient })));
-const PublicAlerts = lazy(() => import("./pages/PublicAlerts").then((m) => ({ default: m.PublicAlerts })));
-const Counter = lazy(() => import("./pages/Counter").then((m) => ({ default: m.Counter })));
-const Inbox = lazy(() => import("./pages/Inbox").then((m) => ({ default: m.Inbox })));
-const Radar = lazy(() => import("./pages/Radar").then((m) => ({ default: m.Radar })));
-const FieldNotes = lazy(() => import("./pages/FieldNotes").then((m) => ({ default: m.FieldNotes })));
-const AshaFlow = lazy(() => import("./pages/Asha").then((m) => ({ default: m.AshaFlow })));
+const PAGES = {
+  officer: () => import("./pages/Officer"),
+  alert: () => import("./pages/AlertDetail"),
+  chemist: () => import("./pages/Chemist"),
+  inbox: () => import("./pages/Inbox"),
+  radar: () => import("./pages/Radar"),
+  field: () => import("./pages/FieldNotes"),
+  asha: () => import("./pages/Asha"),
+  counter: () => import("./pages/Counter"),
+  patient: () => import("./pages/Patient"),
+  publicAlerts: () => import("./pages/PublicAlerts"),
+};
+const Officer = lazy(() => PAGES.officer().then((m) => ({ default: m.Officer })));
+const AlertDetail = lazy(() => PAGES.alert().then((m) => ({ default: m.AlertDetail })));
+const Chemist = lazy(() => PAGES.chemist().then((m) => ({ default: m.Chemist })));
+const Inbox = lazy(() => PAGES.inbox().then((m) => ({ default: m.Inbox })));
+const Radar = lazy(() => PAGES.radar().then((m) => ({ default: m.Radar })));
+const FieldNotes = lazy(() => PAGES.field().then((m) => ({ default: m.FieldNotes })));
+const AshaFlow = lazy(() => PAGES.asha().then((m) => ({ default: m.AshaFlow })));
+const Counter = lazy(() => PAGES.counter().then((m) => ({ default: m.Counter })));
+const Patient = lazy(() => PAGES.patient().then((m) => ({ default: m.Patient })));
+const PublicAlerts = lazy(() => PAGES.publicAlerts().then((m) => ({ default: m.PublicAlerts })));
+
+/** Fetch every workspace page once the first screen is up, so a page opens even after the network has dropped. */
+function usePagesWarm(): void {
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      for (const load of Object.values(PAGES)) void load().catch(() => undefined);
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+}
+
+/** One alert's page keeps nothing from another's: its explanation, approvals and data all start again. */
+function AlertPage() {
+  const { id } = useParams();
+  return <AlertDetail key={id} />;
+}
+
+/** A page whose code could not be fetched (the network dropped) says so and offers a reload, not a blank screen. */
+class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  render(): ReactNode {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div role="alert" className="mx-auto max-w-xl space-y-3 px-4 py-12 text-text">
+        <h1 className="m-0 text-h2">This page could not open</h1>
+        <p className="m-0 text-muted">The network dropped while it was loading. Nothing you sent or saved is lost.</p>
+        <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-md bg-accent px-4 font-semibold text-accentFg">
+          Reload
+        </button>
+        {/* A crash that happens on every load of this URL would make Reload a dead end; this always leaves it. */}
+        <a href="/" className="ml-4 inline-flex min-h-11 items-center font-semibold text-accentText underline">
+          Back to the start
+        </a>
+      </div>
+    );
+  }
+}
 
 function PageFallback() {
   return (
@@ -33,14 +87,17 @@ function PageFallback() {
 }
 
 export function App() {
+  usePagesWarm();
   return (
     <AuthProvider>
       <RefDataProvider>
         <ToastProvider>
+          <PageBoundary>
           <Suspense fallback={<PageFallback />}>
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/privacy" element={<Privacy />} />
               <Route path="/patient" element={<Patient />} />
               <Route path="/alerts" element={<PublicAlerts />} />
               <Route element={<RequireAuth />}>
@@ -55,20 +112,24 @@ export function App() {
                     <Route path="/distributor/inbox" element={<Inbox />} />
                     <Route path="/distributor/radar" element={<Radar />} />
                     <Route path="/distributor/field" element={<FieldNotes />} />
+                    <Route path="/distributor/alert/:id" element={<AlertPage />} />
                   </Route>
                   <Route element={<RequireWorkspace workspace="officer" />}>
                     <Route path="/officer" element={<Officer />} />
-                    <Route path="/officer/alert/:id" element={<AlertDetail />} />
+                    <Route path="/officer/alert/:id" element={<AlertPage />} />
                   </Route>
                   <Route element={<RequireWorkspace workspace="asha" />}>
                     <Route path="/asha" element={<AshaFlow />} />
                   </Route>
-                  <Route path="/about" element={<About />} />
-                  <Route path="*" element={<NotFoundPage />} />
                 </Route>
+              </Route>
+              <Route element={<PublicOrShell />}>
+                <Route path="/about" element={<About />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Routes>
           </Suspense>
+          </PageBoundary>
         </ToastProvider>
       </RefDataProvider>
     </AuthProvider>

@@ -21,10 +21,16 @@ interface Props {
 export function SpokenConfirm({ text, lang, onYes, noReply, disabled }: Props) {
   const [heard, setHeard] = useState("");
   const listen = useListen(lang, (said) => {
+    if (disabled) return;
     setHeard(said);
     if (isNo(said)) void speak(noReply, lang);
     else if (isYes(said)) onYes();
   });
+
+  const cancel = listen.cancel;
+  useEffect(() => {
+    if (disabled) cancel();
+  }, [disabled, cancel]);
 
   // Speak on the next tick, not in the effect itself: React's StrictMode mounts, unmounts and mounts again in
   // development, and a "spoken once" flag set on the first mount left the second one silent.
@@ -39,7 +45,7 @@ export function SpokenConfirm({ text, lang, onYes, noReply, disabled }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-accent bg-accentSoft p-3">
-      <p className="m-0 flex-1 text-base" lang={lang}>{text}</p>
+      <p className="m-0 min-w-[14rem] flex-1 text-base" lang={lang}>{text}</p>
       {canSpeak() && (
         <button type="button" onClick={() => void speak(text, lang)} aria-label="Read it again"
           className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-accentText hover:bg-surface">
@@ -51,7 +57,7 @@ export function SpokenConfirm({ text, lang, onYes, noReply, disabled }: Props) {
           aria-pressed={listen.listening} aria-label={listen.listening ? "Stop listening" : "Answer yes or no by voice"}
           className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-3 font-semibold text-accentFg disabled:opacity-60">
           <Mic size={18} aria-hidden="true" />
-          <span lang="hi">{listen.listening ? "सुन रहा हूँ" : "हाँ / नहीं बोलिए"}</span>
+          <span lang={lang === "mr" ? "mr" : "hi"}>{lang === "mr" ? (listen.listening ? "ऐकत आहोत" : "हो / नाही म्हणा") : listen.listening ? "सुन रहे हैं" : "हाँ / नहीं बोलिए"}</span>
         </button>
       )}
       {heard && <p className="m-0 w-full text-sm text-muted" lang={lang}>“{heard}”</p>}

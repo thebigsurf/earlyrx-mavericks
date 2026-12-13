@@ -17,8 +17,7 @@ from typing import Any
 
 from rapidfuzz import fuzz
 
-from .models import MAX_LINE_QTY, MAX_RAW_TEXT, Alternative, ModelOrderLine, OrderLine
-from .spoken import NUMBER_WORDS
+from .models import Alternative, ModelOrderLine, OrderLine
 
 # Combined confidence below this is "uncertain" and needs a clerk's eyes.
 CONFIDENCE_THRESHOLD = 0.8
@@ -46,12 +45,6 @@ _FILLER_WORDS = frozenset({
     "ka", "ki", "ke", "ko", "wali", "wala", "vali", "waali", "bachchon", "bachon", "bacchon", "bachcho", "aur", "the",
     "a", "woh", "wo", "vo", "bhej", "dena", "de", "do", "please", "pls", "chahiye", "bhi", "zaroor", "bhejna",
 })
-# Count words a model leaves inside a line's own words ("Dolo 650 das patta", "Crocin ek box", "dedh dabba"). They say
-# how many, not which item, so they are dropped before the spelling check too.
-_COUNT_WORDS = frozenset(NUMBER_WORDS) | frozenset({
-    "dedh", "derh", "dhai", "dhaai", "adhai", "sava", "sawa", "paune", "saadhe", "sadhe", "darjan", "dozen",
-    "packet", "packets", "dabbe", "patti", "boks", "goli", "tablet", "tablets", "ml",
-})
 # Words about availability, dropped before looking a "not available" mention up in the catalogue.
 _STOCK_WORDS = frozenset({
     "nahi", "nahin", "nai", "short", "khatam", "not", "available", "out", "of", "stock", "na", "aaya", "aya", "pichli", "baar", "tha", "hai", "is", "zaroor", "bhejna", "confirm", "check", "kare", "karo", "chahiye", "mila",
@@ -63,6 +56,17 @@ _GENERIC_WORDS = frozenset({
     "cream", "ointment", "powder", "gel", "wali", "wala", "vali", "waali", "ka", "ki", "ke", "bachchon", "bachon",
     "bacchon", "bachcho", "ek", "do", "teen", "woh", "wo", "vo", "aur", "the", "a",
 })
+_PACK_UNITS = frozenset({"strip", "box", "bottle", "sachet", "tube", "vial"})
+# A form said with the name, and the catalogue forms it fits.
+_FORM_FAMILIES: dict[tuple[str, ...], tuple[str, ...]] = {
+    ("syrup", "suspension", "drops", "liquid", "solution"): ("syrup", "sirap", "sirup", "suspension", "susp", "drops",
+                                                             "drop"),
+    ("tablet", "capsule"): ("tablet", "tablets", "tab", "goli"),
+    ("capsule", "tablet"): ("capsule", "capsules", "cap"),
+    ("gel", "cream", "ointment", "lotion"): ("gel", "cream", "krim", "ointment", "malam", "lotion"),
+    ("injection",): ("injection", "inj"),
+    ("spray",): ("spray",),
+}
 _NUM_RE = re.compile(r"\d+(?:\.\d+)?")
 _SPACE_RE = re.compile(r"\s+")
 
@@ -140,6 +144,15 @@ class Candidate:
 
 
 _SUGGESTED_REASON = "No single item was clear from what was said; the closest catalogue match is suggested."
+
+
+def _label(sku: Any) -> str:
+    """'Dolo 650', not 'Dolo 650 650 mg': add the strength only when the brand doesn't already carry it."""
+    digits = re.sub(r"\D", "", sku.strength or "")
+    return sku.brand if not digits or digits in re.sub(r"\D", "", sku.brand) else f"{sku.brand} {sku.strength}"
+
+
+display_name = _label
 
 
 class Catalogue:
@@ -235,6 +248,64 @@ class Catalogue:
 
     def validate_line(self, line: ModelOrderLine) -> OrderLine:
         """Turn one Gemini line into a checked OrderLine. See module docstring for the rules."""
+        odd = line.qty if line.qty is not None and not 0 < line.qty <= 10000 else None
+        if odd is not None:
+            # "xyzol 10001 strips": more than any order line can hold. Never guessed and never an error: the count is
+            # left out and the line waits for a person.
+            line = line.model_copy(update={"qty": None})
+        checked = self._validate_line(line)
+        out = self._generic_name_check(line, checked)
+        name_only = checked._name_only if out is checked else False  # A salt is not a shop nickname.
+        if odd is not None:
+            note = f"A count of {odd} was heard and left out: ask how many."
+            out = out.model_copy(update={
+                "reason": f"{out.reason} {note}" if out.reason else note,
+                "status": "uncertain" if out.status == "matched" else out.status,
+                "confidence": min(out.confidence, CONFIDENCE_THRESHOLD - 0.05)})
+            name_only = False  # the count is the doubt, and a learned name cannot settle a count
+        out._name_only = name_only
+        return out
+
+    def _generic_name_check(self, line: ModelOrderLine, out: OrderLine) -> OrderLine:
+        """'Azithromycin 500' names a salt, not a brand. When more than one stocked brand has that salt and strength,
+        the brand is the shop's choice: hold the line yellow with those brands first. Never pick silently."""
+        said = normalise(" ".join(p for p in (line.raw_text, line.raw_text_latin or "") if p))
+        words = set(said.split())
+        numbers = set(re.findall(r"\d+", said))
+        hits = []
+        for sku in self.skus.values():
+            salt = [w for w in normalise(sku.molecule.replace("(", " ").replace(")", " ")).split() if len(w) >= 3]
+            if not salt or len(salt[0]) < 5 or not set(salt) <= words or "+" in sku.molecule:
+                continue  # "Metformin" is not "Metformin (sustained release)"; combinations are never a salt match
+            if normalise(sku.brand).split()[0] in words:
+                return out  # the brand itself was said: an ordinary match
+            digits = re.sub(r"\D", "", sku.strength)
+            if numbers and digits not in numbers:
+                continue
+            liquid = next((u for u in ("syrup", "drops", "injection", "suspension") if u in words), None)
+            if (liquid and liquid not in sku.form.lower()) or (not liquid and sku.form.lower() not in {"tablet", "capsule"}):
+                continue
+            hits.append(sku)
+        if len(hits) < 2 or (out.sku_id and out.sku_id not in {h.sku_id for h in hits} and out.status == "matched"):
+            return out
+        hits.sort(key=lambda k: k.brand)
+        chosen = next((h for h in hits if h.sku_id == out.sku_id), hits[0])
+        salt = f"{chosen.molecule} {chosen.strength}" if numbers else chosen.molecule
+        others = [Alternative(sku_id=h.sku_id, brand=f"{h.brand} {h.strength}", score=0.8) for h in hits if h is not chosen]
+        names = ", ".join(_label(h) for h in hits)
+        picked = out.model_copy(update={"sku_id": chosen.sku_id, "brand": chosen.brand, "strength": chosen.strength,
+                                        "form": chosen.form, "molecule": chosen.molecule, "group": chosen.group,
+                                        "unit": out.unit or chosen.unit})
+        return picked.model_copy(update={
+            "status": "uncertain",
+            "confidence": min(max(out.confidence, 0.6), CONFIDENCE_THRESHOLD - 0.05),
+            "alternatives": others[:3],
+            "reason": f"A salt name was said ({salt}), not a brand. {len(hits)} brands in stock have it: pick one.",
+            "how": [f"Salt name, not a brand: {len(hits)} stocked brands are {salt} ({names}).",
+                    "EarlyRx does not choose a brand for the shop, so the line waits for a person."],
+        })
+
+    def _validate_line(self, line: ModelOrderLine) -> OrderLine:
         spoken = line.raw_text
         if _DEVANAGARI_RE.search(spoken):
             # Brands are matched in Latin letters; a Devanagari transcription cannot be compared to the aliases.
@@ -249,14 +320,6 @@ class Catalogue:
         model_conf = max(0.0, min(1.0, line.confidence))
         model_sku = self.get(line.sku_id)
         reasons: list[str] = []
-        raw_text = line.raw_text[:MAX_RAW_TEXT]
-        # A count outside what one order line can hold ("bill 123456 box", a phone number, zero) is never stored:
-        # 1 is assumed, the line says so and stays uncertain for the clerk.
-        qty, refused = line.qty, line._qty_refused
-        if qty is not None and not 1 <= qty <= MAX_LINE_QTY:
-            qty, refused = None, qty
-        qty_note = (f"Quantity {refused} is out of range; 1 is assumed. Please check it." if refused is not None
-                    else "Quantity was not stated; 1 is assumed.")
 
         chosen: Candidate | None = None
         if model_sku is not None:
@@ -278,17 +341,30 @@ class Catalogue:
             untranslatable = bool(_DEVANAGARI_RE.search(spoken))  # no Latin spelling to compare with the aliases
             if top and top.score >= MIN_SUGGEST_UNNAMED and not untranslatable and self._names_a_brand(query, top):
                 chosen = top
-                reasons.append(_SUGGESTED_REASON)
+                if not top.exact:  # "Dolo 650" said in full is clear; only a near spelling is a suggestion
+                    reasons.append(_SUGGESTED_REASON)
 
         if chosen is None:
             alts = [] if _DEVANAGARI_RE.search(spoken) else self._alternatives(ranked, exclude=None)
             msg = "No catalogue item matches this wording. Pick one or leave it out."
-            if refused is not None:
-                reasons.append(qty_note)
-            return OrderLine(
-                raw_text=raw_text, qty=qty or 1, unit=line.unit, confidence=round(model_conf * 0.4, 2),
-                status="unknown", alternatives=alts, reason=" ".join(reasons + [msg]),
+            if line.qty is None:
+                msg += " Quantity was not stated; 1 is assumed."
+            if top and top.score >= MIN_SUGGEST_UNNAMED and not untranslatable:
+                how = [f"Closest catalogue name is {_label(self.skus[top.sku_id])} ({top.score:.2f}), but the brand "
+                       "word said is not that brand, so it was not guessed."]
+            else:
+                how = [f"No catalogue name scored {MIN_SUGGEST_UNNAMED:.2f} or more"
+                       + (f" (closest: {_label(self.skus[top.sku_id])}, {top.score:.2f})." if top else ".")]
+            if untranslatable:
+                how.append("Heard in Devanagari with no Latin spelling to compare against the catalogue.")
+            how.append("Nothing outside the catalogue is ever filled in: the clerk picks or leaves it out.")
+            unknown = OrderLine(
+                raw_text=line.raw_text, qty=line.qty or 1, unit=line.unit, confidence=round(model_conf * 0.4, 2),
+                status="unknown", alternatives=alts, reason=" ".join(reasons + [msg]), how=how,
             )
+
+            unknown._name_only = bool(line.qty and model_conf >= 0.6 and line.unit != "tablet" and not reasons)
+            return unknown
 
         # Ambiguity: a different SKU scores almost the same (for example Dolo 500 vs Dolo 650).
         runner_up = next((c for c in ranked if c.sku_id != chosen.sku_id), None)
@@ -299,11 +375,34 @@ class Catalogue:
 
         sku = self.skus[chosen.sku_id]
         confidence = MODEL_WEIGHT * model_conf + MATCH_WEIGHT * chosen.score
+        how = [f"{'Exact catalogue name' if chosen.exact else 'Closest catalogue name'}: {_label(sku)}"
+               f" (match {chosen.score:.2f})."]
+        if model_sku is not None:
+            how[0] = f"The reader picked {_label(model_sku)}; checked against the catalogue (match {chosen.score:.2f})."
+        if runner_up:
+            nxt = self.skus[runner_up.sku_id]
+            how.append(f"Next best: {_label(nxt)} ({runner_up.score:.2f}).")
+        raw_conf = round(max(0.0, min(1.0, confidence)), 2)
+        how.append(f"Confidence {raw_conf:.2f} = {MODEL_WEIGHT} × reader {model_conf:.2f} + {MATCH_WEIGHT} × match "
+                   f"{chosen.score:.2f}. Green from {CONFIDENCE_THRESHOLD:.2f}.")
         if ambiguous:
             confidence = min(confidence, CONFIDENCE_THRESHOLD - 0.05)
         confidence = self._cap_for_doubt(line, query, sku, chosen, confidence, reasons)
-        if qty is None:
-            reasons.append(qty_note)
+        name_reasons = len(reasons)
+        qty, unit, confidence = self._form_and_pack(line, sku, confidence, reasons)
+        if (line.qty is not None and line.qty >= 100 and line.unit is None and not _numbers(line.raw_text)
+                and str(line.qty) in _numbers(f"{sku.brand} {sku.strength}")):
+            # "Ogmentin 625 duo teen patta": the name wasn't recognised whole, so 625 was read as the count. It is the
+            # strength of the item matched and came with no unit, so a person checks it rather than ordering 625.
+            # ("Zinc bees patta" is 20 strips of a 20 mg tablet, and stays green.)
+            reasons.append(f"{line.qty} is also {sku.brand}'s strength; check the count.")
+            confidence = min(confidence, CONFIDENCE_THRESHOLD - 0.05)
+        held = getattr(line, "hold_reason", None)  # the offline reader's own doubt about this line, in plain words
+        if held:
+            reasons.append(held)
+            confidence = min(confidence, CONFIDENCE_THRESHOLD - 0.05)
+        if line.qty is None:
+            reasons.append("Quantity was not stated; 1 is assumed.")
             confidence = min(confidence, CONFIDENCE_THRESHOLD - 0.05)
         confidence = round(max(0.0, min(1.0, confidence)), 2)
         status = "matched" if confidence >= CONFIDENCE_THRESHOLD else "uncertain"
@@ -311,21 +410,28 @@ class Catalogue:
             reasons = [r for r in reasons if r != _SUGGESTED_REASON]
         if status == "uncertain" and not reasons:
             reasons.append("Confidence is below 80%; please check this line.")
-        return OrderLine(
-            raw_text=raw_text,
+        if confidence < raw_conf:
+            how.append(f"Held at {confidence:.2f} by a doubt check, so a person looks first.")
+        checked = OrderLine(
+            raw_text=line.raw_text,
             sku_id=sku.sku_id,
             brand=sku.brand,
             strength=sku.strength,
             form=sku.form,
             molecule=sku.molecule,
             group=sku.group,
-            qty=qty or 1,
-            unit=line.unit if line.unit in {"strip", "box", "bottle", "sachet", "tube", "vial"} else sku.unit,
+            qty=qty,
+            unit=unit,
             confidence=confidence,
             status=status,
             alternatives=self._alternatives(ranked, exclude=sku.sku_id),
             reason=" ".join(reasons) or None,
+            how=how,
         )
+
+        checked._name_only = (status == "uncertain" and model_conf >= 0.6 and line.qty is not None
+                              and len(reasons) == name_reasons and model_sku is None)
+        return checked
 
     def resolve_name(self, text: str) -> str | None:
         """The sku_id a free phrase clearly names ("electral nahi aaya"), or None. Used for 'not available' mentions."""
@@ -363,8 +469,7 @@ class Catalogue:
         """
         cap = CONFIDENCE_THRESHOLD - 0.05
         tokens = [t for t in normalise(query).split()
-                  if t not in _UNIT_WORDS and t not in _FILLER_WORDS and t != str(line.qty)
-                  and (line.qty is None or t not in _COUNT_WORDS)]
+                  if t not in _UNIT_WORDS and t not in _FILLER_WORDS and t != str(line.qty)]
         words = [t for t in tokens if not t.isdigit()]
         spelled = " ".join(tokens)
         names = [normalise(sku.brand), normalise(f"{sku.brand} {sku.strength}"), *(normalise(a) for a in sku.aliases)]
@@ -384,6 +489,45 @@ class Catalogue:
                     f"(for example {siblings[0].brand} and {siblings[1].brand}); check which one is meant.")
                 confidence = min(confidence, cap)
         return confidence
+
+    def _form_and_pack(self, line: ModelOrderLine, sku: Sku, confidence: float,
+                       reasons: list[str]) -> tuple[int, str, float]:
+        """The quantity and unit to put on the line, and a hold when what was said doesn't fit the pack.
+
+        "Combiflam syrup" when Combiflam is stocked as a tablet, "do bottle" of a strip item, and a count of tablets
+        ("tees goli") all go to the clerk with the reason. Tablets are turned into strips from the pack size, rounding
+        up, and the line says so.
+        """
+        cap = CONFIDENCE_THRESHOLD - 0.05
+        qty = line.qty or 1
+        unit = line.unit if line.unit in _PACK_UNITS else sku.unit
+        said = set(normalise(line.raw_text).split())
+        form = sku.form.lower()
+        for family, words in _FORM_FAMILIES.items():
+            named = set(normalise(sku.brand).split()).union(*(normalise(x).split() for x in sku.aliases))
+            hit = next((w for w in words if w in said and w not in named), None)  # "Digene Gel" names its own form
+            if hit and not any(f in form for f in family):
+                reasons.append(f"'{hit}' was said, but {sku.brand} in the catalogue is a {sku.form}; check the form.")
+                confidence = min(confidence, cap)
+                break
+        if line.unit in _PACK_UNITS and line.unit not in {sku.unit, "box"}:
+            reasons.append(f"Asked for by the {line.unit}, but {sku.brand} comes by the {sku.unit}; check the pack.")
+            confidence = min(confidence, cap)
+        if line.unit == "tablet":
+            per = re.match(r"\s*(\d+)\s*(tablet|capsule|tab|cap)", sku.pack.lower())
+            if per and int(per.group(1)) > 0:
+                n = int(per.group(1))
+                packs = -(-qty // n)
+                if qty % n == 0:
+                    reasons.append(f"{qty} tablets said: {packs} {sku.unit}{'s' if packs != 1 else ''} of {n}.")
+                else:
+                    reasons.append(f"{qty} tablets said, and {sku.brand} comes {n} to a {sku.unit}: shown as {packs}, "
+                                   "rounded up. Check the count.")
+                qty = packs
+            else:
+                reasons.append(f"{qty} tablets said; check how many {sku.unit}s that is.")
+            confidence = min(confidence, cap)
+        return qty, unit, confidence
 
     def _best_ranking(self, query: str, qty: int | None) -> list[Candidate]:
         """Rank the full wording and a version without quantity words and the ordered number.

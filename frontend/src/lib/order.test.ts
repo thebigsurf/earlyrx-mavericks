@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clerkQuantity,
   countLines,
   highlightSegments,
   needsCheck,
@@ -90,5 +91,15 @@ describe("transcript highlighting", () => {
     const segs = highlightSegments("bhaiya pan di das strip aur dolo", ["pan di"]);
     expect(segs.find((s) => s.hit)?.text).toBe("pan di");
     expect(segs.map((s) => s.text).join("")).toBe("bhaiya pan di das strip aur dolo");
+  });
+});
+
+describe("clerkQuantity", () => {
+  it.each(["", "12.7", "3e2", "-2", "0", "10001"])("blocks invalid input %s without rounding", (text) => {
+    expect(clerkQuantity(text)).toBe(0);
+  });
+  it("accepts whole packs up to the API limit", () => {
+    expect(clerkQuantity("012")).toBe(12);
+    expect(clerkQuantity("10000")).toBe(10000);
   });
 });

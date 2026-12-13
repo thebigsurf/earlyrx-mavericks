@@ -33,4 +33,11 @@ describe("SplitOffer", () => {
     expect(html).not.toContain("Send split");
     expect(html).toContain("over your credit room at Om");
   });
+  it("says the whole order moves when the usual distributor has none of it", () => {
+    const one: SplitPlan = { ...plan(false), parts: [part("DIST02", "Om", false, true)] };
+    const html = renderToStaticMarkup(<SplitOffer plan={one} onSend={() => undefined} />);
+    expect(html).toContain("Om has it all");
+    expect(html).toContain("Send to Om");
+    expect(html).not.toContain("Om is short");
+  });
 });

@@ -195,3 +195,13 @@ def test_variable_media_comes_after_the_stable_text(monkeypatch: pytest.MonkeyPa
     assert cfg.system_instruction == "STABLE" and cfg.max_output_tokens == 123
     assert str(cfg.thinking_config.thinking_level).endswith("MINIMAL")
     assert "HIGH" in str(cfg.media_resolution)
+
+
+def test_default_rate_limit_fits_a_shared_venue_wifi(monkeypatch):
+    # Everyone at a venue or college shares one public IP, so the default must not block a room of mentors.
+    from app.config import Settings
+
+    monkeypatch.delenv("RATE_LIMIT_PER_MIN", raising=False)
+    assert Settings.from_env().rate_limit_per_min >= 120
+    monkeypatch.setenv("RATE_LIMIT_PER_MIN", "30")
+    assert Settings.from_env().rate_limit_per_min == 30

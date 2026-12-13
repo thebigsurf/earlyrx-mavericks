@@ -12,7 +12,6 @@ FROM python:3.11-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    TZ=Asia/Kolkata \
     PORT=8080
 
 # ffmpeg converts browser-recorded webm audio to a format Gemini accepts.
@@ -20,7 +19,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd --create-home --uid 10001 earlyrx
+RUN useradd --create-home --uid 10001 firstsign
 WORKDIR /app
 
 COPY backend/requirements.txt backend/requirements.txt
@@ -30,9 +29,9 @@ RUN pip install -r backend/requirements.txt
 COPY backend backend
 COPY data data
 COPY --from=frontend /build/frontend/dist frontend/dist
-RUN mkdir -p backend/.cache backend/.state && chown -R earlyrx:earlyrx /app
+RUN mkdir -p backend/.cache backend/.state && chown -R firstsign:firstsign /app
 
-USER earlyrx
+USER firstsign
 WORKDIR /app/backend
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \

@@ -16,11 +16,15 @@ frontend/node_modules/
 backend/.cache/
 backend/.state/
 
+# video build intermediates
+docs/video/raw/
+docs/video/build/
+docs/video/frames/
+
 frontend/public/demo.mp4
+docs/submission/template.pptx
 
 frontend/tsconfig.tsbuildinfo
 
-# OS and editor files
-.DS_Store
-.idea/
-.vscode/
+# Impeccable review captures (regenerated)
+.impeccable/review/

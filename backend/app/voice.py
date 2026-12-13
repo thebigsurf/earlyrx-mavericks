@@ -28,7 +28,7 @@ from .spoken import AMBIGUOUS_NUMBER_WORDS as _AMBIGUOUS_NUMBER_WORDS
 from .spoken import NUMBER_WORDS as _NUMBER_WORDS
 from .spoken import ORDINALS as _ORDINALS
 from .spoken import norm as _spoken_norm
-from .spoken import to_latin
+from .spoken import english_compounds, to_latin, unclear_count
 from .spoken import tokens as _tokens
 from .talkback import spoken_name
 
@@ -68,6 +68,10 @@ class VoiceCommand(BaseModel):
     reply_lang: Lang = "hi"
     confidence: float = Field(default=0.0, ge=0, le=1)
     source: Literal["rules", "gemini"] = "rules"
+
+
+class _RefusedCommand(VoiceCommand):
+    """The rules understood and declined the edit. A model fallback must not try it again."""
 
 
 class PreviewRequest(BaseModel):
@@ -113,6 +117,9 @@ _ALL = re.compile(r"\b(sab|sabhi|saari|saare|all|everything|poora|pura|sagle|sag
 _NEG = re.compile(r"\b(mat|nahi|nahin|nai|na|don'?t|do\s+not|not|never|nako)\b|मत|नहीं|नही|नको|नाही", re.I)
 _NEG_EXEMPT = re.compile(r"\bmat\s*bhejo\b|\bnahi\s*chahiye\b|मत\s*भेजो|नहीं\s*चाहिए", re.I)
 _INSTEAD_WORDS = {"nahi", "nahin", "no", "not", "नहीं", "नाही", "sorry", "matlab"}
+# "nahi, line 2 ko 10 karo" corrects what was just heard and "kar do na" only asks nicely: neither turns the command around.
+_LEAD_NO = re.compile(r"^\s*(?:(?:nahi|nahin|nai|नहीं)[\s,]+)+(?=\S)")
+_TRAIL_NA = re.compile(r"\s+na[\s.!?,।]*$")
 
 
 def _is_number(word: str) -> bool:
@@ -121,7 +128,7 @@ def _is_number(word: str) -> bool:
 
 def _take_back_number(text: str) -> str | None:
     """"5 karo nahi 6", "das nahi baarah": drop the number taken back and the "nahi". None if there is no such pair."""
-    words = text.split()
+    words = [word.strip(",.!?।") for word in text.split()]
     for i, w in enumerate(words):
         if w in _INSTEAD_WORDS and i + 1 < len(words) and _is_number(words[i + 1]):
             before = [j for j in range(i) if _is_number(words[j]) and not re.fullmatch(_LINE_WORDS, words[j - 1] if j else "")]
@@ -139,6 +146,18 @@ _REMOVE = re.compile(r"\b(remove|delete|hatao|hata\s*do|hata\s*de|nikalo|nikal\s
                      r"हटाओ|हटा\s*दो|निकालो|काटो|रद्द|काढा|काढून", re.I)
 _ADD = re.compile(r"\b(add|jodo|jod\s*do|daalo|dalo|daal\s*do|aur\s+bhi|also|plus)\b|जोड़ो|जोड़\s*दो|डालो|और\s*भी|टाका|जोडा", re.I)
 _QTY_HINT = re.compile(r"\b(quantity|qty|kitna|karo|kar\s*do|kardo|chahiye|bana\s*do|set)\b|करो|कर\s*दो|चाहिए|करा", re.I)
+
+
+def _without_politeness(lowered: str) -> str:
+    """Drop a leading "nahi," and a trailing "na" before negation is looked for. "nahi hatao line 2", with no comma
+    and the verb straight after, may still mean "don't", so it is left as said (and refused)."""
+    lead = _LEAD_NO.match(lowered)
+    if lead:
+        rest = lowered[lead.end():]
+        verb_first = any(p.match(rest) for p in (_REMOVE, _UNDO, _READ, _APPROVE, _ADD, _QTY_HINT))
+        if "," in lead.group() or not verb_first:
+            lowered = rest
+    return _TRAIL_NA.sub("", lowered)
 
 # Words that carry the command but not the product; removed before matching a product name.
 _FILLER = re.compile(
@@ -178,6 +197,12 @@ _REPLIES: dict[str, dict[str, str]] = {
     "none": {"hi": "Samajh nahi aaya. Boliye, jaise 'line 2 ko 10 patta karo' ya 'teesri line hatao'.",
              "en": "I didn't catch that. Try 'line 2, 10 strips' or 'remove line 3'.",
              "mr": "समजले नाही. उदाहरण: 'ओळ 2 ला 10 पट्ट्या करा'."},
+    "loose_count": {"hi": "Goli ki ginti nahi badalte. Patte ya dabbe mein boliye.",
+                    "en": "I set counts in strips or boxes, not tablets. Say it again.",
+                    "mr": "गोळ्यांची संख्या नाही. पट्ट्या किंवा डबे सांगा."},
+    "add_count": {"hi": "{brand} kitne jodne hain? Ginti ke saath boliye, jaise '{brand} 5 jodo'.",
+                  "en": "How many {brand}? Say it with the count, like 'add 5 {brand}'.",
+                  "mr": "{brand} किती जोडायचे? संख्येसह सांगा, जसे '{brand} 5 जोडा'."},
     "no_line": {"hi": "Kaun si line? Line number boliye.", "en": "Which line? Say the line number.",
                 "mr": "कोणती ओळ? ओळ क्रमांक सांगा."},
     "no_product": {"hi": "Yeh dawai catalogue mein pakki nahi mili. Picker se chuniye.",
@@ -220,16 +245,6 @@ def _reply(key: str, lang: str, **kw: Any) -> str:
 def _find_line_ref(text: str, n_lines: int) -> tuple[int | None, str]:
     """Return (1-based line, text with the line reference removed)."""
     lowered = text.lower()
-    # "line 3", "3 number line", "line teen", "लाइन 3"
-    m = re.search(rf"{_LINE_WORDS}\s*(?:no\.?|number|नंबर)?\s*(\d{{1,3}}|[a-zऀ-ॿ]+)\b", lowered)
-    if m:
-        word = m.group(1)
-        value = int(word) if word.isdigit() else _NUMBER_WORDS.get(word)
-        if value is not None and 1 <= value <= max(n_lines, 1) + 1:
-            return value, (lowered[: m.start()] + " " + lowered[m.end():]).strip()
-    m = re.search(rf"(\d{{1,3}})\s*(?:number|no\.?|नंबर)?\s*(?:wali|waali|वाली)?\s*{_LINE_WORDS}", lowered)
-    if m and 1 <= int(m.group(1)) <= max(n_lines, 1) + 1:
-        return int(m.group(1)), (lowered[: m.start()] + " " + lowered[m.end():]).strip()
     toks = _tokens(lowered)
     for i, token in enumerate(toks):
         if token in _ORDINALS:
@@ -241,14 +256,26 @@ def _find_line_ref(text: str, n_lines: int) -> tuple[int | None, str]:
             value = n_lines if value == -1 else value
             if value >= 1:
                 return value, re.sub(rf"\b{re.escape(token)}\b|{re.escape(token)}", " ", lowered, count=1).strip()
+    # "line 3", "3 number line", "line teen", "लाइन 3"
+    m = re.search(rf"{_LINE_WORDS}\s*(?:no\.?|number|नंबर)?\s*(\d+|[a-zऀ-ॿ]+)\b", lowered)
+    if m:
+        word = m.group(1)
+        value = int(word) if word.isdigit() else _NUMBER_WORDS.get(word)
+        if value is not None:
+            return value, (lowered[: m.start()] + " " + lowered[m.end():]).strip()
+    m = re.search(rf"(\d+)\s*(?:number|no\.?|नंबर)?\s*(?:wali|waali|वाली)?\s*{_LINE_WORDS}", lowered)
+    if m:
+        return int(m.group(1)), (lowered[: m.start()] + " " + lowered[m.end():]).strip()
     return None, lowered
 
 
-def _find_qty(text: str) -> tuple[int | None, str]:
+def _find_qty(text: str, catalogue: Catalogue) -> tuple[int | None, str]:
     """A quantity in what is left after the line reference: '10 patta', '10', 'das patte', 'qty 12'."""
-    m = re.search(rf"(\d{{1,4}})\s*{_UNIT_WORDS}", text)
+    # A digit beside a point or a slash here is a strength in a stocked name ("Amlong 2.5", "Janumet 50/500"): the
+    # unclear-count check has already refused every other decimal or fraction, so it is never the count.
+    m = re.search(rf"(?<![\d./])(\d+)\s*{_UNIT_WORDS}", text)
     if not m:
-        m = re.search(r"(?:quantity|qty|kitna)\s*(\d{1,4})", text)
+        m = re.search(r"(?:quantity|qty|kitna)\s*(\d+)(?![./]?\d)", text)
     if m:
         return int(m.group(1)), (text[: m.start()] + " " + text[m.end():]).strip()
     tokens = _tokens(text)
@@ -259,11 +286,14 @@ def _find_qty(text: str) -> tuple[int | None, str]:
                 continue
             return _NUMBER_WORDS[token], re.sub(rf"(?<![\wऀ-ॿ]){re.escape(token)}(?![\wऀ-ॿ])", " ",
                                                 text, count=1).strip()
-    nums = re.findall(r"\b\d{1,4}\b", text)
-    # A lone short number is a quantity; a 3-4 digit one next to a name is a strength ("dolo 650"), not a qty.
-    for num in nums:
-        if len(num) <= 2:
-            return int(num), re.sub(rf"\b{num}\b", " ", text, count=1).strip()
+    # In "Pan 40 ko 5 karo", even a short number can be part of a catalogue name.
+    for number in re.finditer(r"(?<![\d./])\b\d{1,2}\b(?![./]\d)", text):
+        prefix = _product_words(text[:number.end()])
+        if re.search(r"[a-zऀ-ॿ]", prefix):
+            ranked = catalogue.rank(to_latin(prefix), limit=1)
+            if ranked and ranked[0].exact:
+                continue
+        return int(number.group()), (text[:number.start()] + " " + text[number.end():]).strip()
     return None, text
 
 
@@ -282,7 +312,7 @@ def _match_line_by_name(words: str, lines: list[VoiceLine]) -> int | None:
     if not words:
         return None
     q = normalise(to_latin(words))
-    best: tuple[float, int] | None = None
+    scores: dict[int, float] = {}
     for line in lines:
         for name in (line.brand, line.raw_text):
             if not name:
@@ -292,9 +322,11 @@ def _match_line_by_name(words: str, lines: list[VoiceLine]) -> int | None:
                 continue
             first = n.split()[0]
             score = 1.0 if q == n else 0.9 if (first and first in q.split()) else 0.0
-            if score and (best is None or score > best[0]):
-                best = (score, line.index)
-    return best[1] if best else None
+            if score:
+                scores[line.index] = max(scores.get(line.index, 0.0), score)
+    best = max(scores.values(), default=0.0)
+    hits = [index for index, score in scores.items() if score == best]
+    return hits[0] if len(hits) == 1 else None
 
 
 def _match_product(catalogue: Catalogue, words: str) -> tuple[str | None, str | None, float]:
@@ -311,43 +343,144 @@ def _match_product(catalogue: Catalogue, words: str) -> tuple[str | None, str | 
     return top.sku_id, spoken_name(catalogue, top.sku_id), top.score
 
 
+_NUM = r"(?:\d{1,4}|[a-zऀ-ॿ]+)"
+_FROM_TO = re.compile(rf"(?<![\wऀ-ॿ])({_NUM})\s+(?:se|to|से|ते|पासून)\s+({_NUM})(?![\wऀ-ॿ])")
+_SCALE = re.compile(rf"(?<![\wऀ-ॿ])({_NUM})\s+(sau|so|hundred|hazaar|hazar|hajar|thousand|lakh|सौ|शे|हजार|हज़ार|लाख)(?![\wऀ-ॿ])")
+_SCALE_OF = {"sau": 100, "so": 100, "hundred": 100, "सौ": 100, "शे": 100, "hazaar": 1000, "hazar": 1000, "hajar": 1000,
+             "thousand": 1000, "हजार": 1000, "हज़ार": 1000, "lakh": 100000, "लाख": 100000}
+_LOOSE = re.compile(r"(?<![\wऀ-ॿ])(?:\d{1,4}|[a-zऀ-ॿ]+)\s+(?:goli|goliyan|golis|tablets?|tabs?|capsules?|caps|गोली|गोलियां|गोळ्या)"
+                    r"(?![\wऀ-ॿ])")
+
+
+# Typed "line 2 - 10 strips": the spaced dash only separates the line from its count. An attached minus ("-5") is a sign.
+_LINE_DASH = re.compile(rf"({_LINE_WORDS}\s*(?:no\.?|number|नंबर)?\s*\d+)\s+[-–—−]\s+(?=[1-9])")
+
+
+def _without_stocked_strengths(lowered: str, catalogue: Catalogue) -> str:
+    """The text with stocked names that carry a point or a slash ("Amlong 2.5", "Galvus Met 50/500") taken out, so
+    their strength is not read as an unclear count. "Dolo 2.5 patta" names no such product and stays unclear."""
+    for sku in catalogue.skus.values():
+        if re.search(r"\d[./]\d", sku.brand):
+            name = r"[\s-]+".join(re.escape(part) for part in re.split(r"[\s-]+", sku.brand.lower()))
+            lowered = re.sub(rf"(?<![\w./]){name}(?![\w/]|\.\d)", " ", lowered)
+    return lowered
+
+
+def _as_number(word: str) -> int | None:
+    return int(word) if word.isdigit() else _NUMBER_WORDS.get(word)
+
+
+def _spoken_counts(lowered: str) -> str:
+    """"Dolo das se bees karo" sets 20, not 10; "teen sau" is 300 and "das hazaar" 10000, never 3 or 10."""
+    m = _FROM_TO.search(lowered)
+    if m and _as_number(m.group(1)) is not None and _as_number(m.group(2)) is not None:
+        lowered = lowered[:m.start()] + m.group(2) + lowered[m.end():]
+    m = _SCALE.search(lowered)
+    if m and (n := _as_number(m.group(1))) is not None:
+        scale = _SCALE_OF[m.group(2)]
+        value, rest = n * scale, lowered[m.end():]
+        # "teen sau bees" is 320, not 300. Consume the suffix only when it is an unambiguous number.
+        tail = re.match(rf"\s+({_NUM})(?![\wऀ-ॿ])", rest)
+        if scale == 100 and tail and tail.group(1) not in _AMBIGUOUS_NUMBER_WORDS:
+            extra = _as_number(tail.group(1))
+            if extra is not None and 0 < extra < 100:
+                value += extra
+                rest = rest[tail.end():]
+        lowered = lowered[:m.start()] + f"{value} nos" + rest
+    return lowered
+
+
+# "Pan 40 ko Pantop 40 kar do", "Pan 40 ki jagah Pantop 40", "replace Pan 40 with Pantop 40": one medicine for another.
+_SWAP_SAID = re.compile(
+    r"^(?:replace\s+|change\s+)?(?P<old>.+?)\s+(?:ko|को|la|ला|ki\s+jagah|ke\s+badle|ke\s+badale|की\s+जगह|के\s+बदले|ऐवजी|"
+    r"with|to|se\s+badal\s+ke|instead\s+of)\s+(?P<new>.+?)"
+    r"(?:\s+(?:kar\s*do|karo|kardo|kar\s*dena|kar\s*de|de\s*do|dena|bhejo|daalo|करो|कर\s*दो|करा|द्या|दो|डालो))?[\s.!?।]*$")
+
+
+def _brand_numbers(brand: str | None) -> set[int]:
+    return {int(x) for x in re.findall(r"\d+(?:\.\d+)?", brand or "") if "." not in x}
+
+
+def _swap_by_name(lowered: str, lines: list[VoiceLine], catalogue: Catalogue, lang: Lang, heard: str) -> VoiceCommand | None:
+    """A line named by its medicine and the medicine to put there. The new name's strength is never a count."""
+    m = _SWAP_SAID.match(lowered.strip())
+    if not m or re.search(_UNIT_WORDS, m.group("new")):
+        return None  # "Pan 40 ko das patta karo" is a count; one with a unit and a name falls to the full reader
+    if m.group("old").startswith("instead"):
+        return None
+    line = _match_line_by_name(_product_words(m.group("old")), lines)
+    if line is None:
+        return None
+    new_words = _product_words(m.group("new"))
+    if not re.search(r"[a-zऀ-ॿ]{3,}", new_words):
+        return None  # "Dolo ko 20 karo": a number, not a medicine
+    sku_id, brand, score = _match_product(catalogue, new_words)
+    target = next((ln for ln in lines if ln.index == line), None)
+    if sku_id is None or (target is not None and target.sku_id == sku_id):
+        return None
+    return VoiceCommand(action="set_product", line=line, sku_id=sku_id, brand=brand, qty=None, heard=heard,
+                        reply=_reply("set_product", lang, line=line, brand=brand), reply_lang=lang,
+                        confidence=round(score, 2))
+
+
 def rule_command(text: str, lines: list[VoiceLine], catalogue: Catalogue, lang: Lang = "hi") -> VoiceCommand:
     """Deterministic reading of a spoken review command. Returns action 'none' when unsure."""
     heard = _norm(text)
-    lowered = heard.lower()
+    lowered = _without_politeness(heard.lower())
+    if not _REMOVE.search(lowered) and not _CONFIRM.search(lowered):
+        lowered = _LINE_DASH.sub(r"\1 ", lowered)  # "line 2 - 4 hatao" or "... sahi hai" may mean lines 2 to 4: left doubtful
     n = len(lines)
 
+    def none(key: str, **kw: Any) -> VoiceCommand:
+        return _RefusedCommand(action="none", heard=heard, reply=_reply(key, lang, **kw), reply_lang=lang)
+
+    if (_UNDO.search(lowered) or _READ.search(lowered)) and _NEG.search(lowered):
+        return none("negated")
     if _UNDO.search(lowered):
         return VoiceCommand(action="undo", heard=heard, reply=_reply("undo", lang), reply_lang=lang, confidence=0.95)
     if _READ.search(lowered):
         return VoiceCommand(action="read_back", heard=heard, reply=_reply("read_back", lang), reply_lang=lang,
                             confidence=0.95)
 
-    def none(key: str, **kw: Any) -> VoiceCommand:
-        return VoiceCommand(action="none", heard=heard, reply=_reply(key, lang, **kw), reply_lang=lang)
-
     refs = re.findall(rf"{_LINE_WORDS}\s*(?:no\.?|number|नंबर)?\s*\w+", lowered)
     if len(refs) >= 2:
         return none("one_at_a_time")
+    line, rest = _find_line_ref(lowered, n)
+    if line is not None and not 1 <= line <= n:
+        return none("no_line")
+    if unclear_count(_without_stocked_strengths(lowered, catalogue)):
+        return none("none")
+    # Remove the line reference before reading "to 5" or "twenty five" so it cannot join the count.
+    lowered = english_compounds(rest)
+    # Preserve that "two hundred" was spoken as a count, while a bare "650" can still mean strength.
+    if "hundred" in rest and re.fullmatch(r"\d{3}", _product_words(lowered)):
+        lowered = re.sub(r"\b(\d{3})\b", r"\1 nos", lowered)
     instead = _take_back_number(lowered)
     if instead is not None:
         lowered = instead  # "line 2 ko das nahi baarah karo": keep the second value, drop the one taken back
-    negated = bool(_NEG.search(_NEG_EXEMPT.sub(" ", lowered))) and instead is None
+    if _NEG.search(_NEG_EXEMPT.sub(" ", lowered)):
+        return none("negated")
+    lowered = _spoken_counts(lowered)
+    if (big := re.search(r"\d{4,}", lowered)) and int(big.group()) > MAX_QTY:
+        return none("too_many", qty=int(big.group()))
+    if _LOOSE.search(lowered) and not _REMOVE.search(lowered):
+        return none("loose_count")  # "line 2 ko 30 goli karo": tablets are not strips; never set 30 strips
 
-    line, rest = _find_line_ref(lowered, n)
+    rest = lowered
+    if line is None and not _REMOVE.search(lowered):
+        swapped = _swap_by_name(lowered, lines, catalogue, lang, heard)
+        if swapped is not None:
+            return swapped
     is_remove = bool(_REMOVE.search(lowered))
     is_add = bool(_ADD.search(lowered)) and line is None
-    if negated and (is_remove or _APPROVE.search(lowered) or _CONFIRM.search(lowered)):
-        return none("negated")  # "line 2 mat hatao", "approve mat karo", "line 3 sahi nahi hai"
-
     said_rest = rest
-    qty, rest = _find_qty(rest)
+    qty, rest = _find_qty(rest, catalogue)
     words = _product_words(rest)
     # Take out confirm and "all" words before trimming postpositions, or "नक्की" loses its "की" and looks like a name.
     product_words = re.sub(r"\s+", " ", _NOT_PRODUCT.sub(" ", _product_words(_CONFIRM.sub(" ", _ALL.sub(" ", rest))))).strip()
 
     def leftover(r: str) -> tuple[int | None, str]:
-        q, r = _find_qty(_APPROVE.sub(" ", r))
+        q, r = _find_qty(_APPROVE.sub(" ", r), catalogue)
         return q, re.sub(r"\s+", " ", _NOT_PRODUCT.sub(" ", _product_words(_CONFIRM.sub(" ", _ALL.sub(" ", r))))).strip()
 
     if _APPROVE.search(lowered) and line is None and not is_remove and not is_add and leftover(said_rest) == (None, ""):
@@ -360,6 +493,10 @@ def rule_command(text: str, lines: list[VoiceLine], catalogue: Catalogue, lang: 
         if line is not None and line <= n:
             return VoiceCommand(action="confirm", line=line, heard=heard, reply=_reply("confirm", lang, line=line),
                                 reply_lang=lang, confidence=0.9)
+    if is_add and not qty:
+        # "Dolo 650 add karo": the medicine is clear and the count was not said. Ask for it; never add a count nobody said.
+        sku_id, brand, _ = _match_product(catalogue, words)
+        return none("add_count", brand=brand) if sku_id else none("no_product" if words else "none")
     if qty == 0 and line is not None and line <= n:
         is_remove = True  # "line 2 ko 0 karo" removes it
     if qty is not None and qty > MAX_QTY:
@@ -374,7 +511,7 @@ def rule_command(text: str, lines: list[VoiceLine], catalogue: Catalogue, lang: 
 
     if is_remove:
         if line is None:
-            return VoiceCommand(action="none", heard=heard, reply=_reply("no_line", lang), reply_lang=lang)
+            return none("no_line")
         return VoiceCommand(action="remove", line=line, heard=heard, reply=_reply("remove", lang, line=line),
                             reply_lang=lang, confidence=0.9)
 
@@ -383,20 +520,20 @@ def rule_command(text: str, lines: list[VoiceLine], catalogue: Catalogue, lang: 
         if sku_id is None:
             return VoiceCommand(action="none", heard=heard, reply=_reply("no_product", lang), reply_lang=lang,
                                 confidence=score)
-        q = qty or 1
-        return VoiceCommand(action="add", sku_id=sku_id, brand=brand, qty=q, heard=heard,
-                            reply=_reply("add", lang, qty=q, brand=brand), reply_lang=lang, confidence=round(score, 2))
-
-    if line is not None and line > n:
-        return VoiceCommand(action="none", heard=heard, reply=_reply("no_line", lang), reply_lang=lang)
+        return VoiceCommand(action="add", sku_id=sku_id, brand=brand, qty=qty, heard=heard,
+                            reply=_reply("add", lang, qty=qty, brand=brand), reply_lang=lang, confidence=round(score, 2))
 
     if line is not None and words:
         sku_id, brand, score = _match_product(catalogue, words)
         if sku_id is not None:
+            if qty is not None and qty in _brand_numbers(brand) and not re.search(_UNIT_WORDS, said_rest):
+                qty = None  # "line 1 ko Pantop 40 karo": the 40 is Pantop's strength, the count stays as it was
             return VoiceCommand(action="set_product", line=line, sku_id=sku_id, brand=brand, qty=qty, heard=heard,
                                 reply=_reply("set_product", lang, line=line, brand=brand), reply_lang=lang,
                                 confidence=round(score, 2))
     if line is not None and qty is not None:
+        if re.search(r"\d", words):
+            return none("one_at_a_time")
         unit = _unit_of(catalogue, lines, line, lang, qty)
         return VoiceCommand(action="set_qty", line=line, qty=qty, heard=heard,
                             reply=_reply("set_qty", lang, line=line, qty=qty, unit=unit), reply_lang=lang, confidence=0.9)
@@ -422,7 +559,7 @@ the edit in the clerk's language."""
 class _ModelCommand(BaseModel):
     action: Action
     line: int | None = None
-    qty: int | None = None
+    qty: int | None = Field(default=None, ge=1, le=MAX_QTY)
     brand: str | None = Field(default=None, description="Medicine name as spoken, for set_product or add.")
     reply: str = ""
 
@@ -432,7 +569,7 @@ def parse_command(req: VoiceCommandRequest, catalogue: Catalogue, gemini: Gemini
     if not req.text.strip():
         raise BadRequest("Say a command first.")
     ruled = rule_command(req.text, req.lines, catalogue, req.lang)
-    if ruled.action != "none" or gemini is None or gemini.offline:
+    if ruled.action != "none" or isinstance(ruled, _RefusedCommand) or gemini is None or gemini.offline:
         return ruled
     order = "\n".join(f"{line.index}. {line.brand or line.raw_text} x{line.qty}" for line in req.lines) or "(empty)"
     prompt = f"Order on screen:\n{order}\n\nThe clerk said: {req.text}"
@@ -440,12 +577,17 @@ def parse_command(req: VoiceCommandRequest, catalogue: Catalogue, gemini: Gemini
         result = gemini.generate_structured(gemini.settings.model_fast, prompt, _ModelCommand, system=COMMAND_SYSTEM,
                                             thinking="minimal", job="voice_command", max_output_tokens=512)
         out = _ModelCommand.model_validate(result.json())
+        # Built here so an answer the command cannot hold (a count over the limit) is the ruled result, not an error.
+        cmd = VoiceCommand(action=out.action, line=out.line, qty=out.qty, heard=_norm(req.text),
+                           reply=out.reply or _reply(out.action if out.action in _REPLIES else "none", req.lang,
+                                                     line=out.line, qty=out.qty, brand=out.brand),
+                           reply_lang=req.lang, confidence=0.7, source="gemini")
     except (UpstreamError, ValueError):
         return ruled
-    cmd = VoiceCommand(action=out.action, line=out.line, qty=out.qty, heard=_norm(req.text),
-                       reply=out.reply or _reply(out.action if out.action in _REPLIES else "none", req.lang,
-                                                 line=out.line, qty=out.qty, brand=out.brand),
-                       reply_lang=req.lang, confidence=0.7, source="gemini")
+    if out.action in ("set_qty", "set_product", "remove") and out.line is None:
+        return ruled
+    if out.action in ("set_qty", "add") and out.qty is None:
+        return ruled
     if out.line is not None and not 1 <= out.line <= len(req.lines):
         return ruled
     if out.action in ("set_product", "add"):
@@ -454,8 +596,6 @@ def parse_command(req: VoiceCommandRequest, catalogue: Catalogue, gemini: Gemini
             return VoiceCommand(action="none", heard=cmd.heard, reply=_reply("no_product", req.lang),
                                 reply_lang=req.lang, source="gemini")
         cmd = cmd.model_copy(update={"sku_id": sku_id, "brand": brand, "confidence": round(min(0.85, score), 2)})
-    if out.action == "add" and not cmd.qty:
-        cmd = cmd.model_copy(update={"qty": 1})
     return cmd
 
 
@@ -490,8 +630,8 @@ def transcribe(gemini: GeminiClient, data: bytes, mime: str, filename: str) -> T
 
 # ----------------------------------------------------------------------------- ask EarlyRx
 
-_VISIT = re.compile(r"\b(asha|visit|bhej|bhejna|jaana|jana|kahan|kidhar|where|outbreak|alert|bimari|bukhar|dast|"
-                    r"fever|diarrh\w*|ward|area|risk)\b|आशा|कहां|कहाँ|भेज|बीमारी|बुखार|दस्त|अलर्ट|कुठे|ताप", re.I)
+_VISIT = re.compile(r"\b(asha|visits?|bhej|bhejna|jaana|jana|kahan|kidhar|where|outbreaks?|alerts?|bimari|bukhar|dast|"
+                    r"fever|diarrh\w*|ward|areas?|risk)\b|आशा|कहां|कहाँ|भेज|बीमारी|बुखार|दस्त|अलर्ट|कुठे|ताप", re.I)
 _STOCK = re.compile(r"\b(stock|radar|mangwa\w*|order\s*karu\w*|kya\s*rakh\w*|kami|short|sell|bik\w*|demand)\b|"
                     r"स्टॉक|मंगवा|क्या\s*रख|माल|साठा", re.I)
 _INBOX = re.compile(r"\b(inbox|pending|baaki|baki|kitne\s*order|orders?\s*(left|pending)|approve)\b|बाकी|कितने\s*ऑर्डर",
@@ -501,6 +641,23 @@ _HELP = re.compile(r"\b(help|kya\s*kar\s*sakte|what\s*can\s*you)\b|मदद", r
 # so "what's the cricket score?" is not answered with ASHA visits.
 _GENERAL = re.compile(r"\b(aaj|today|kya\s*karu\w*|kya\s*karna|what\s*(should|now|next)|priority|update|status|"
                       r"haal|kya\s*chal|kasa|sangaa?)\b|आज|क्या\s*करूं|क्या\s*करना|काय\s*करू|आज\s*काय|स्थिती", re.I)
+
+_GENERAL_FILLER = re.compile(
+    r"\b(what|whats|is|are|the|a|an|for|me|my|i|we|do|does|to|of|on|in|it|there|any|new|give|tell|show|please|now|"
+    r"next|should|hai|hain|ho|ka|ki|ke|ko|kya|kuch|mujhe|hume|batao|bataiye|bata|do|dijiye|dena|raha|rahi|rahe|aur|"
+    r"abhi|tak|s|ahe|aahe|mala|kay|kaay|karu|karaycha|happening|going|situation|plan|summary|report|need|focus|"
+    r"priorities|things|how|anything|urgent|good|morning|chahiye|dekhna)\b|[?.!,']|है|हैं|का|की|के|को|क्या|कुछ|मुझे|बताओ|बताइए|दो|"
+    r"रहा|रही|अभी|आहे|मला|काय|करू|करायचे|सांगा", re.I)
+
+
+def _is_general(text: str) -> bool:
+    """A plain "what now?" ("aaj kya karna hai", "status batao"), which gets the role's usual answer. A question
+    about something else that happens to say "today" ("what is the weather today?") is not one."""
+    if not _GENERAL.search(text):
+        return False
+    rest = _GENERAL_FILLER.sub(" ", _GENERAL.sub(" ", text))
+    return not re.search(r"[^\W\d_]{2,}", rest)
+
 
 _ROLE_DEFAULT = {"officer": "visits", "owner": "stock", "clerk": "inbox", "founder": "visits",
                  "chemist": "help", "asha": "visits"}
@@ -524,6 +681,67 @@ _HELP_TEXT = {
 }
 
 
+# What each role is told it can ask: its own questions first, so an officer isn't offered a clerk's inbox.
+_ROLE_HELP = {
+    "officer": {"hi": "Aap pooch sakte hain: 'aaj ASHA ko kahan bhejna hai?', 'Kurla mein kya chal raha hai?' ya kisi pin "
+                      "code ka haal, jaise '400070 mein kya chal raha hai?'",
+                "en": "You can ask: 'Where should ASHAs go today?', 'What's happening in Kurla?', or about a pin code, "
+                      "like 'What's happening in 400070?'",
+                "mr": "तुम्ही विचारू शकता: 'आशांना आज कुठे पाठवायचे?', 'कुर्ल्यात काय चालू आहे?', किंवा एखाद्या पिन कोडबद्दल, "
+                      "जसे '400070 मध्ये काय चालू आहे?'"},
+    "clerk": {"hi": "Aap pooch sakte hain: 'kitne order baaki hain?', 'kya stock karun?' ya '400070 mein kya chal raha hai?'",
+              "en": "You can ask: 'How many orders are pending?', 'What should I stock up on?', or 'What's happening in "
+                    "400070?'",
+              "mr": "तुम्ही विचारू शकता: 'किती ऑर्डर बाकी आहेत?', 'कोणता माल वाढवू?', किंवा '400070 मध्ये काय चालू आहे?'"},
+    "owner": {"hi": "Aap pooch sakte hain: 'kya stock karun?', 'kitne order baaki hain?' ya kisi ilaake ka haal, jaise "
+                    "'Kurla mein kya chal raha hai?'",
+              "en": "You can ask: 'What should I stock up on?', 'How many orders are pending?', or about an area, like "
+                    "'What's happening in Kurla?'",
+              "mr": "तुम्ही विचारू शकता: 'कोणता माल वाढवू?', 'किती ऑर्डर बाकी आहेत?', किंवा एखाद्या भागाबद्दल, जसे "
+                    "'कुर्ल्यात काय चालू आहे?'"},
+}
+_GREETING = re.compile(r"^\s*(?:hello+|hi+|hey|namaste|namaskar|हेलो|हैलो|नमस्ते|नमस्कार)\b[\s,.!?]*(?:ji|there|earlyrx)?[\s,.!?]*$",
+                       re.IGNORECASE)
+
+
+def _help_for(role: str, lang: str) -> str:
+    texts = _ROLE_HELP.get(role, _HELP_TEXT)
+    return texts.get(lang, texts["en"])
+
+
+def _pins_by_area(text: str, area_of: Any, known_pins: set[str] | None) -> list[str]:
+    """'What's happening in Govandi?': the pins whose area is named. "Kurla" fits Kurla West and Kurla East."""
+    if not known_pins:
+        return []
+    low = to_latin(text).lower()
+
+    def said(p: str) -> bool:
+        return len(p) >= 4 and re.search(rf"(?<![a-z]){re.escape(p)}(?![a-z])", low) is not None
+
+    exact: list[str] = []
+    loose: list[str] = []
+    for pin in sorted(known_pins):
+        parts = {p.strip().lower() for p in re.split(r"[,/()]", str(area_of(pin) or ""))}
+        if any(said(p) for p in parts):
+            exact.append(pin)  # "Kurla West": that area alone
+        elif any(said(re.sub(r"\s+(east|west|north|south)$", "", p)) for p in parts):
+            loose.append(pin)  # "Kurla": West and East
+    return exact or loose
+
+
+def _pin_ratio(alert: Any, pin: str) -> float:
+    """One pin's own ratio. An alert's ratio is the highest across its pins, so it is wrong for the others."""
+    for d in getattr(alert, "pin_details", None) or []:
+        if d.pin == pin:
+            return float(d.ratio)
+    return float(alert.ratio)
+
+
+def _alert_href(role: str, alert_id: str) -> str:
+    """The distributor's seats read alerts in their own workspace; the officer's page would refuse them."""
+    return f"/distributor/alert/{alert_id}" if role in ("owner", "clerk") else f"/officer/alert/{alert_id}"
+
+
 def answer_question(req: AskRequest, *, alerts: list[Any], radar: list[Any], inbox: list[dict[str, Any]],
                     area_of: Any, known_pins: set[str] | None = None) -> AskAnswer:
     """Answer from EarlyRx's own data only, in Hindi, Marathi or English. `area_of(pin)` returns an area name;
@@ -531,7 +749,21 @@ def answer_question(req: AskRequest, *, alerts: list[Any], radar: list[Any], inb
     text = _norm(req.text)
     lang = req.lang
     pin_match = re.search(r"\b(\d{6})\b", text)
+    area_pins = [] if pin_match else _pins_by_area(text, area_of, known_pins)
+    if len(area_pins) == 1:
+        text = f"{text} {area_pins[0]}"
+        pin_match = re.search(r"\b(\d{6})\b", text)
+    elif len(area_pins) > 1:  # "Kurla": two pin codes; ask which rather than pick one
+        names = ", ".join(f"{area_of(p)} ({p})" for p in area_pins[:4])
+        return AskAnswer(intent="pin", answer_lang=lang, answer=_say(
+            lang, f"Is naam ke {len(area_pins)} ilaake hain: {names}. Kaunsa?",
+            f"That name covers {len(area_pins)} areas: {names}. Which one?",
+            f"या नावाचे {len(area_pins)} भाग आहेत: {names}. कोणता?"))
 
+    if _GREETING.match(req.text):
+        return AskAnswer(intent="help", answer_lang=lang, answer=_say(
+            lang, "Namaste! " + _help_for(req.role, "hi"), "Hello! " + _help_for(req.role, "en"),
+            "नमस्कार! " + _help_for(req.role, "mr")))
     if _HELP.search(text):
         intent = "help"
     elif pin_match:
@@ -546,15 +778,16 @@ def answer_question(req: AskRequest, *, alerts: list[Any], radar: list[Any], inb
         intent = "unknown"
 
     if intent == "help" or (intent == "unknown" and req.role == "chemist"):
-        return AskAnswer(intent="help", answer_lang=lang, answer=_HELP_TEXT.get(lang, _HELP_TEXT["en"]))
+        return AskAnswer(intent="help", answer_lang=lang, answer=_help_for(req.role, lang))
 
     if intent == "unknown":
-        if not _GENERAL.search(text):
+        if not _is_general(text):
             return AskAnswer(intent="unknown", answer_lang=lang, answer=_say(
                 lang,
-                "Yeh EarlyRx ke data se nahi bata sakti. " + _HELP_TEXT["hi"],
-                "I can only answer from EarlyRx's own data, and that question isn't one of them. " + _HELP_TEXT["en"],
-                "हे EarlyRx च्या माहितीतून सांगता येत नाही. " + _HELP_TEXT["mr"]))
+                "Yeh EarlyRx ke data se nahi bata sakti. " + _help_for(req.role, "hi"),
+                "I can only answer from EarlyRx's own data, and that question isn't one of them. "
+                + _help_for(req.role, "en"),
+                "हे EarlyRx च्या माहितीतून सांगता येत नाही. " + _help_for(req.role, "mr")))
         intent = _ROLE_DEFAULT.get(req.role, "visits")
 
     open_alerts = [a for a in alerts if getattr(a, "status", "open") != "dismissed"]
@@ -572,7 +805,8 @@ def answer_question(req: AskRequest, *, alerts: list[Any], radar: list[Any], inb
         area = area_of(pin) or pin
         mine = [a for a in open_alerts if pin in a.pins]
         stock = [r for r in radar if r.pin == pin]
-        facts = [f"{a.group_label or a.group}: {a.ratio:.1f}x normal, confidence {_pct(a.confidence)}%" for a in mine]
+        facts = [f"{a.group_label or a.group}: {_pin_ratio(a, pin):.1f}x normal, confidence {_pct(a.confidence)}%"
+                 for a in mine]
         facts += [f"Stock up: {', '.join(s.brand for s in r.skus[:3])}" for r in stock[:2]]
         if not mine and not stock:
             return AskAnswer(intent="pin", answer_lang=lang, answer=_say(
@@ -580,16 +814,17 @@ def answer_question(req: AskRequest, *, alerts: list[Any], radar: list[Any], inb
                 f"No alert in {area} ({pin}) right now. Orders look normal.",
                 f"{area} ({pin}) मध्ये सध्या कोणताही अलर्ट नाही. ऑर्डर नेहमीसारख्या आहेत."))
         lead = mine[0] if mine else None
+        own = _pin_ratio(lead, pin) if lead else 0.0
         answer = _say(
             lang,
-            (f"{area} ({pin}) mein {lead.group_label or lead.group} ki dawaiyan normal se {lead.ratio:.1f} guna "
+            (f"{area} ({pin}) mein {lead.group_label or lead.group} ki dawaiyan normal se {own:.1f} guna "
              f"bik rahi hain. Confidence {_pct(lead.confidence)} pratishat." if lead else
              f"{area} ({pin}) mein kuch dawaiyon ki maang badh rahi hai."),
-            (f"In {area} ({pin}), {lead.group_label or lead.group} medicines are selling {lead.ratio:.1f}x normal. "
+            (f"In {area} ({pin}), {lead.group_label or lead.group} medicines are selling {own:.1f}x normal. "
              f"Confidence {_pct(lead.confidence)}%." if lead else f"Demand for some medicines is rising in {area} ({pin})."),
-            (f"{area} ({pin}) मध्ये {lead.group_label or lead.group} औषधांची विक्री नेहमीपेक्षा {lead.ratio:.1f} पट आहे. "
+            (f"{area} ({pin}) मध्ये {lead.group_label or lead.group} औषधांची विक्री नेहमीपेक्षा {own:.1f} पट आहे. "
              f"खात्री {_pct(lead.confidence)} टक्के." if lead else f"{area} ({pin}) मध्ये काही औषधांची मागणी वाढत आहे."))
-        links = [AskLink(label="Open alert", href=f"/officer/alert/{lead.alert_id}")] if lead else []
+        links = [AskLink(label="Open alert", href=_alert_href(req.role, lead.alert_id))] if lead else []
         return AskAnswer(intent="pin", answer=answer, answer_lang=lang, facts=facts, links=links)
 
     if intent == "visits":
@@ -607,7 +842,7 @@ def answer_question(req: AskRequest, *, alerts: list[Any], radar: list[Any], inb
             parts_mr.append(f"{areas} ({a.group_label or a.group}, {a.ratio:.1f} पट)")
             facts.append(f"{areas}: {a.group_label or a.group} {a.ratio:.1f}x normal, confidence "
                          f"{_pct(a.confidence)}%, {a.asha_reports} ASHA report(s), {a.status}")
-            links.append(AskLink(label=f"Open {areas}", href=f"/officer/alert/{a.alert_id}"))
+            links.append(AskLink(label=f"Open {areas}", href=_alert_href(req.role, a.alert_id)))
         first = top[0]
         answer = _say(
             lang,

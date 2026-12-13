@@ -62,7 +62,7 @@ export const ACCOUNTS: DemoUser[] = [
     org: "Ward health office (sandbox)",
     home: "/officer",
     workspaces: ["officer"],
-    approverLabel: "Dr. Meera (district officer)",
+    approverLabel: "Dr. Meera (ward health officer)",
   },
   {
     email: "sunita@asha.demo",
@@ -91,26 +91,21 @@ export const ACCOUNTS: DemoUser[] = [
   {
     email: "founder@earlyrx.demo",
     password: DEMO_PASSWORD,
-    name: "Demo seat",
+    name: "Founder",
     roleId: "founder",
-    roleLabel: "All four screens (demo)",
-    org: "EarlyRx demo",
-    home: "/chemist",
+    roleLabel: "All workspaces",
+    org: "EarlyRx",
+    home: "/distributor/inbox",
     workspaces: ["distributor", "officer", "asha", "chemist"],
     approverLabel: "Rohan (clerk)",
-    chemistId: "CH020",
-    ashaId: "ASHA01",
   },
 ];
 
-/** The one seat the landing page's hero button signs in with: chemist, clerk, officer and ASHA, no password typed. */
-export const DEMO_SEAT_EMAIL = "founder@earlyrx.demo";
-
 export const WORKSPACE_LABEL: Record<Workspace, string> = {
-  distributor: "Inbox",
-  officer: "Health signal",
-  asha: "ASHA report",
-  chemist: "Order",
+  distributor: "Distributor",
+  officer: "Health officer",
+  asha: "ASHA",
+  chemist: "Chemist",
 };
 
 export const WORKSPACE_HOME: Record<Workspace, string> = {

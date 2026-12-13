@@ -1,4 +1,4 @@
-"""Rehearses the demo video's voice ordering flow, offline, with the exact lines spoken in the demo video.
+"""Rehearses the demo video's voice ordering flow, offline, with the exact lines spoken in the demo.
 
 If a line in the script stops working, this test fails before anyone records a take with it.
 """
@@ -77,3 +77,48 @@ def test_demo_alert_page_has_its_three_strips(client: TestClient) -> None:
     assert detail.get("timeliness") and detail["timeliness"]["steps"]
     assert "season" in detail
     assert "blind_spots" in detail
+
+
+# Round 2 script: Unity Medical's back office, by voice.
+R2_ORDER = "Dolo 650 das patta, ORS pachaas, zinc bees patta"
+R2_LEDGER = [("Rao ji ka Dolo 650 aur ORS, 120 rupaye udhaar likh do", "Likh diya: Rao ji, ₹120 udhaar. Kul ₹120 baaki."),
+             ("Rao ji ne 50 de diye", "Rao ji ne ₹50 diye. Ab ₹70 baaki.")]
+
+
+def test_round2_back_office_script_runs_offline(client: TestClient) -> None:
+    preview = client.post("/api/voice/preview", json={"chemist_id": "CH020", "text": R2_ORDER}).json()
+    assert [(ln["brand"], ln["qty"], ln["status"]) for ln in preview["lines"]] == [
+        ("Dolo 650", 10, "matched"), ("ORS Sachet (WHO formula)", 50, "matched"), ("Zinc Dispersible Tablet", 20, "matched")]
+    items = [{"sku_id": ln["sku_id"], "qty": ln["qty"]} for ln in preview["lines"]]
+    plan = client.post("/api/chemist/split/plan", json={"chemist_id": "CH020", "lines": items}).json()
+    assert [(p["short_name"], len(p["lines"])) for p in plan["parts"]] == [("Sai Krupa", 1), ("Mehta", 2)]
+    assert plan["lines_moved_for_stock"] == 2 and not any(p["over_credit"] for p in plan["parts"])
+    sent = client.post("/api/chemist/split/send", json={"chemist_id": "CH020", "text": R2_ORDER, "lines": items})
+    assert sent.status_code == 200 and [e["distributor"] for e in sent.json()["elsewhere"]] == ["Mehta"]
+    for said, reply in R2_LEDGER:
+        assert client.post("/api/chemist/ledger/voice", json={"chemist_id": "CH020", "text": said}).json()["reply"] == reply
+    expiry = client.get("/api/chemist/expiry", params={"chemist_id": "CH020"}).json()
+    assert any(lot["batch_no"] == "PA23E114" and lot["action"] == "return" for lot in expiry["lots"])
+    assert "rejected 86 of 430 expiry claims" in expiry["rejected"]
+
+
+# Finale script: after the split order, the chemist repeats it by voice, and odd input
+# from a mentor gets a plain answer.
+FINALE_REPEAT = "pichli baar wala, bas Dolo 650 paanch patta"
+
+
+def test_finale_script_runs_offline(client: TestClient) -> None:
+    preview = client.post("/api/voice/preview", json={"chemist_id": "CH020", "text": R2_ORDER}).json()
+    items = [{"sku_id": ln["sku_id"], "qty": ln["qty"]} for ln in preview["lines"]]
+    sent = client.post("/api/chemist/split/send", json={"chemist_id": "CH020", "text": R2_ORDER, "lines": items})
+    assert sent.status_code == 200, sent.text
+
+    again = client.post("/api/voice/preview", json={"chemist_id": "CH020", "text": FINALE_REPEAT}).json()
+    assert sorted((ln["brand"], ln["qty"]) for ln in again["lines"]) == [
+        ("Dolo 650", 5), ("ORS Sachet (WHO formula)", 50), ("Zinc Dispersible Tablet", 20)], again
+    assert again["notes"].startswith("Same as the last order")
+
+    paracetamol = client.post("/api/voice/preview", json={"chemist_id": "CH020", "text": "Paracetamol 650 das strip"}).json()
+    assert [ln["qty"] for ln in paracetamol["lines"]] == [10], paracetamol
+    symptom = client.post("/api/voice/preview", json={"chemist_id": "CH020", "text": "bukhar ki dawai chahiye"}).json()
+    assert symptom["lines"] == [] and "never picks a medicine" in symptom["notes"]

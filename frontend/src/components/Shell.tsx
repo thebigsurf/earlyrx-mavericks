@@ -1,4 +1,4 @@
-import { ChevronDown, Inbox, Info, Keyboard, LogOut, Map as MapIcon, Mic, Moon, MoreHorizontal, NotebookPen, PackageCheck, Radar, ScrollText, Store, Sun, type LucideIcon } from "lucide-react";
+import { Inbox, Info, Keyboard, LogOut, Map as MapIcon, Mic, Moon, NotebookPen, PackageCheck, Radar, Repeat, ScrollText, Store, Sun, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { initials, WORKSPACE_LABEL, workspaceOfPath, type DemoUser } from "../lib/auth";
@@ -22,10 +22,10 @@ function roleOf(path: string): Role {
 }
 
 const ROLES = [
-  { to: "/chemist", role: "chemist", en: "Order", hi: "ऑर्डर", short: "Order", icon: Store },
-  { to: "/distributor/inbox", role: "distributor", en: "Inbox", hi: "इनबॉक्स", short: "Inbox", icon: PackageCheck },
-  { to: "/officer", role: "officer", en: "Health signal", hi: "स्वास्थ्य संकेत", short: "Health signal", icon: MapIcon },
-  { to: "/asha", role: "asha", en: "ASHA report", hi: "आशा रिपोर्ट", short: "ASHA report", icon: Mic },
+  { to: "/chemist", role: "chemist", en: "Chemist", hi: "केमिस्ट", short: "Chemist", icon: Store },
+  { to: "/distributor/inbox", role: "distributor", en: "Distributor", hi: "वितरक", short: "Distributor", icon: PackageCheck },
+  { to: "/officer", role: "officer", en: "Health officer", hi: "स्वास्थ्य अधिकारी", short: "Officer", icon: MapIcon },
+  { to: "/asha", role: "asha", en: "ASHA", hi: "आशा", short: "ASHA", icon: Mic },
 ] as const;
 
 interface NavItem {
@@ -34,8 +34,6 @@ interface NavItem {
   hi?: string;
   icon: LucideIcon;
   match: (pathname: string, audit: boolean) => boolean;
-  /** Parked off the main path: listed under "More". */
-  more?: boolean;
 }
 
 function sectionItems(role: Role, pathname: string): NavItem[] {
@@ -44,9 +42,9 @@ function sectionItems(role: Role, pathname: string): NavItem[] {
   if (role === "distributor") {
     return [
       { to: "/distributor/inbox", en: "Inbox", hi: "इनबॉक्स", icon: Inbox, match: (p, a) => (p === "/distributor/inbox" || p === "/distributor") && !a },
-      { to: "/distributor/radar", en: "Stock radar", hi: "स्टॉक रडार", icon: Radar, match: (p) => p === "/distributor/radar", more: true },
-      { to: "/distributor/field", en: "Visit notes", hi: "दुकान की बात", icon: NotebookPen, match: (p) => p === "/distributor/field", more: true },
-      { ...audit, more: true },
+      { to: "/distributor/radar", en: "Stock radar", hi: "स्टॉक रडार", icon: Radar, match: (p) => p === "/distributor/radar" },
+      { to: "/distributor/field", en: "Visit notes", hi: "दुकान की बात", icon: NotebookPen, match: (p) => p === "/distributor/field" },
+      audit,
     ];
   }
   if (role === "chemist") {
@@ -68,49 +66,14 @@ function sectionItems(role: Role, pathname: string): NavItem[] {
 function SectionNav({ items, layout }: { items: NavItem[]; layout: "rail" | "strip" }) {
   const { pathname, search } = useLocation();
   const audit = new URLSearchParams(search).get("view") === "audit";
-  const parked = items.filter((it) => it.more);
-  const inMore = parked.some((it) => it.match(pathname, audit));
-  const [moreOpen, setMoreOpen] = useState(inMore);
-  useEffect(() => {
-    if (inMore) setMoreOpen(true);
-  }, [inMore]);
-  // Phone strip: keep the current section in view instead of cut off at the edge.
-  const listRef = useRef<HTMLUListElement>(null);
-  useEffect(() => {
-    if (layout !== "strip") return;
-    const list = listRef.current;
-    const cur = list?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!list || !cur) return;
-    const l = list.getBoundingClientRect();
-    const c = cur.getBoundingClientRect();
-    if (c.left < l.left + 12 || c.right > l.right - 12) list.scrollLeft += c.left - l.left - (l.width - c.width) / 2;
-  }, [layout, pathname, audit, moreOpen]);
   if (items.length === 0) return null;
-  const shown = items.filter((it) => !it.more || moreOpen);
-  const moreButton = parked.length > 0 && (
-    <li className={cx("order-2", layout === "strip" && "shrink-0")}>
-      <button
-        type="button"
-        aria-expanded={moreOpen}
-        onClick={() => setMoreOpen((o) => !o)}
-        className={cx(
-          "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-[0.9375rem] text-shellMuted transition-colors duration-150 hover:bg-shellActive/60 hover:text-shellFg",
-          layout === "strip" && "min-h-10 gap-2 px-3 text-sm",
-        )}
-      >
-        <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-        <span className="font-medium">{moreOpen ? "Less" : "More"}</span>
-        <ChevronDown size={16} aria-hidden="true" className={cx("ml-auto transition-transform motion-reduce:transition-none", moreOpen && "rotate-180")} />
-      </button>
-    </li>
-  );
   return (
-    <ul ref={listRef} className={cx("m-0 flex list-none p-0", layout === "rail" ? "flex-col gap-0.5" : "gap-1 overflow-x-auto px-3 pb-2")}>
-      {shown.map((it) => {
+    <ul className={cx("m-0 list-none p-0", layout === "rail" ? "space-y-0.5" : "flex gap-1 overflow-x-auto px-3 pb-2")}>
+      {items.map((it) => {
         const current = it.match(pathname, audit);
         const Icon = it.icon;
         return (
-          <li key={it.en} className={cx(it.more ? "order-3" : "order-1", layout === "strip" && "shrink-0")}>
+          <li key={it.en} className={layout === "strip" ? "shrink-0" : undefined}>
             <Link
               to={it.to}
               aria-current={current ? "page" : undefined}
@@ -121,24 +84,16 @@ function SectionNav({ items, layout }: { items: NavItem[]; layout: "rail" | "str
               )}
             >
               <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-              {layout === "rail" ? (
-                // One 24px line. A Hindi label that does not fit beside the English wraps to a second line, which is clipped, so the row never breaks.
-                <span className="flex h-6 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 overflow-hidden">
-                  <span className="h-6 whitespace-nowrap font-medium leading-6">{it.en}</span>
-                  {it.hi && (
-                    <span lang="hi" className="h-6 whitespace-nowrap text-sm leading-6">
-                      {it.hi}
-                    </span>
-                  )}
+              <span className="font-medium">{it.en}</span>
+              {it.hi && layout === "rail" && (
+                <span lang="hi" className="ml-auto text-sm opacity-70">
+                  {it.hi}
                 </span>
-              ) : (
-                <span className="font-medium">{it.en}</span>
               )}
             </Link>
           </li>
         );
       })}
-      {moreButton}
     </ul>
   );
 }
@@ -226,6 +181,9 @@ function UserMenu({ user, onHelp, placement }: { user: DemoUser; onHelp: () => v
             <button type="button" role="menuitem" className={cx(item, "hidden md:flex")} onClick={() => { setOpen(false); onHelp(); }}>
               <Keyboard size={18} strokeWidth={1.75} aria-hidden="true" /> Keyboard shortcuts
             </button>
+            <Link to="/login?switch=1" role="menuitem" className={item} onClick={() => setOpen(false)}>
+              <Repeat size={18} strokeWidth={1.75} aria-hidden="true" /> Switch seat
+            </Link>
             <button
               type="button"
               role="menuitem"
@@ -257,7 +215,7 @@ export function Shell() {
   const auditOpen = params.get("view") === "audit";
   const isAsha = role === "asha";
   const tabs = isFounder && !isAsha;
-  const fab = ws === "officer";
+  const fab = ws === "distributor" || ws === "officer";
   const items = sectionItems(role, pathname);
   const wsLabel = ws ? WORKSPACE_LABEL[ws] : "EarlyRx";
 
@@ -308,17 +266,17 @@ export function Shell() {
         Skip to main content
       </a>
 
-      {/* Desktop: the khaki file-cover rail */}
+      {/* Desktop: the violet rail */}
       <div className="hidden bg-shell md:block">
-      <aside className="sticky top-0 flex h-dvh flex-col bg-shell text-shellFg" aria-label="EarlyRx">
+      <aside className="sticky top-0 z-30 flex h-dvh flex-col bg-shell text-shellFg" aria-label="EarlyRx">
         <div className="px-4 pb-4 pt-5">
           <Logo onDark to="/app" />
           {!isFounder && <p className="m-0 mt-3 truncate text-sm text-shellMuted">{user.org}</p>}
         </div>
         {isFounder && (
           <nav aria-label="Workspaces" className="px-2">
-            <p className="label-xs m-0 px-3 pb-1 !text-shellMuted">Menu</p>
-            <ul className="m-0 grid list-none grid-cols-1 gap-0.5 rounded-lg border border-shellFg/15 bg-shellActive p-1">
+            <p className="label-xs m-0 px-3 pb-1 !text-shellMuted">Workspace</p>
+            <ul className="m-0 grid list-none grid-cols-2 gap-0.5 rounded-lg border border-white/10 bg-shellActive p-1">
               {ROLES.map((r) => {
                 const current = role === r.role;
                 const Icon = r.icon;
@@ -328,12 +286,12 @@ export function Shell() {
                       to={r.to}
                       aria-current={current ? "page" : undefined}
                       className={cx(
-                        "flex min-h-10 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-150",
-                        current ? "bg-shellFg text-shell shadow-1" : "text-shellFg/85 hover:bg-shell hover:text-shellFg",
+                        "flex min-h-10 items-center justify-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-150",
+                        current ? "bg-shellFg text-shell shadow-1" : "text-shellMuted hover:bg-shellActive hover:text-shellFg",
                       )}
                     >
-                      <Icon size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-                      <span className="truncate font-medium">{r.short}</span>
+                      <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                      <span className="font-medium">{r.short}</span>
                     </NavLink>
                   </li>
                 );
@@ -345,7 +303,7 @@ export function Shell() {
           {items.length > 0 && <p className="label-xs m-0 px-3 pb-1 !text-shellMuted">{wsLabel}</p>}
           <SectionNav items={items} layout="rail" />
         </nav>
-        <div className="space-y-3 border-t border-shellFg/15 p-3">
+        <div className="space-y-3 border-t border-white/10 p-3">
           {(ws === "distributor" || ws === "officer") && (
             <AskEarlyRx
               variant="rail"
@@ -361,11 +319,11 @@ export function Shell() {
       </aside>
       </div>
 
-      {/* Phone: khaki top bar, then section strip */}
+      {/* Phone: violet top bar, then section strip */}
       <header className="sticky top-0 z-40 bg-shell text-shellFg md:hidden">
         <div className="flex h-14 items-center gap-2 px-3">
           <Logo onDark compact to="/app" />
-          {ws && <span className="truncate text-sm text-shellMuted">{wsLabel}</span>}
+          <span className="truncate text-sm text-shellMuted">{wsLabel}</span>
           <div className="ml-auto flex items-center gap-1">
             <DataSourceBadge hindi={isAsha} onDark compact />
             {themeButton}
@@ -390,7 +348,7 @@ export function Shell() {
         </main>
       </div>
 
-      {ws === "officer" && (
+      {(ws === "distributor" || ws === "officer") && (
         <div className="md:hidden">
           <AskEarlyRx
             role={ws === "officer" ? "officer" : user.roleId === "clerk" ? "clerk" : isFounder ? "founder" : "owner"}
@@ -411,7 +369,7 @@ export function Shell() {
                     to={r.to}
                     aria-current={current ? "page" : undefined}
                     className={cx(
-                      "flex flex-col items-center justify-center gap-0.5 text-center text-[0.75rem] font-medium leading-tight",
+                      "flex flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium",
                       current ? "text-accentText" : "text-muted",
                     )}
                   >

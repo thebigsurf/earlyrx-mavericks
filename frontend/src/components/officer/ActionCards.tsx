@@ -7,7 +7,7 @@ import type { ActionName, VisitItem } from "../../types";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 
-export const OFFICERS = ["Dr. Meera (district officer)", "Dr. Kapoor (district officer)"];
+export const OFFICERS = ["Dr. Meera (ward health officer)", "Dr. Kapoor (ward health officer)"];
 
 export interface ApprovedState {
   by: string;
@@ -30,17 +30,14 @@ function Frame({ title, titleHi, icon: Icon, approved, edited, children, footer,
   return (
     <section className="card space-y-3" aria-label={title}>
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex min-w-0 items-start gap-2 text-h3">
-          <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="mt-1.5 shrink-0" />
-          <span className="min-w-0">
-            {title}
-            {titleHi && (
-              <span lang="hi" className="font-normal text-muted">
-                {" "}
-                / {titleHi}
-              </span>
-            )}
-          </span>
+        <h3 className="flex items-center gap-2 text-h3">
+          <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+          {title}
+          {titleHi && (
+            <span lang="hi" className="font-normal text-muted">
+              / {titleHi}
+            </span>
+          )}
         </h3>
         {approved ? (
           <Badge className="bg-normalBg text-normal normal-case" icon={BadgeCheck}>
@@ -118,7 +115,7 @@ interface TextCardProps {
 
 const TEXT_META: Record<TextCardProps["action"], { title: string; titleHi?: string; icon: LucideIcon }> = {
   distributor_note: { title: "Note to distributor", titleHi: "वितरक को सूचना", icon: Truck },
-  officer_note: { title: "Note for the district office", icon: FileText },
+  officer_note: { title: "Note for the ward health office", icon: FileText },
 };
 
 export function TextActionCard({ action, draft, approved, approver, onApprover, readOnly, busy, auditHref, onApprove }: TextCardProps) {
@@ -133,8 +130,22 @@ export function TextActionCard({ action, draft, approved, approver, onApprover, 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight + 2}px`;
+    // Fit the box to its text. Inside a hidden tab panel the text has no height to measure, so fit again when it is shown.
+    const fit = (): void => {
+      if (el.offsetParent === null) return;
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + 2}px`;
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    let width = el.offsetWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.offsetWidth === width) return;
+      width = el.offsetWidth;
+      fit();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [shown]);
 
   return (
@@ -219,7 +230,7 @@ export function VisitListCard({ draft, approved, approver, onApprover, readOnly,
   return (
     <Frame
       title="ASHA visit list"
-      titleHi="आशा दौरा सूची"
+      titleHi="आशा विज़िट लिस्ट"
       icon={ClipboardList}
       approved={approved}
       edited={!sameOrder}
@@ -249,15 +260,15 @@ export function VisitListCard({ draft, approved, approver, onApprover, readOnly,
       {items.length === 0 ? (
         <p className="m-0 text-sm text-muted">The agent did not suggest any localities.</p>
       ) : (
-        <ol className="m-0 list-none space-y-2 p-0">
+        <ol className="m-0 max-h-[21rem] list-none space-y-2 overflow-y-auto p-0 pr-1">
           {items.map((v, i) => {
             const p = priorityLabel(i, items.length);
             return (
-              <li key={v.locality_id} className="flex flex-wrap items-start gap-x-2 rounded-md border border-border bg-bg p-2 sm:flex-nowrap">
+              <li key={v.locality_id} className="flex items-start gap-2 rounded-md border border-border bg-bg p-2">
                 <span className="mono flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accentSoft text-sm text-accentText" aria-hidden="true">
                   {i + 1}
                 </span>
-                <div className="min-w-0 flex-1 basis-0 text-sm">
+                <div className="min-w-0 flex-1 text-sm">
                   <p className="m-0 flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{v.name}</span>
                     <Badge className={p.cls}>{p.word}</Badge>
@@ -266,8 +277,7 @@ export function VisitListCard({ draft, approved, approver, onApprover, readOnly,
                   {v.reason && <p className="m-0 mt-0.5">{v.reason}</p>}
                 </div>
                 {!locked && (
-                  // Phone: the move and remove buttons sit on their own row so the locality text keeps the full width.
-                  <div className="flex w-full shrink-0 justify-end sm:w-auto">
+                  <div className="flex shrink-0">
                     <button type="button" aria-label={`Move ${v.name} up`} disabled={i === 0} onClick={() => move(i, -1)} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-sunken disabled:opacity-40">
                       <ArrowUp size={16} aria-hidden="true" />
                     </button>

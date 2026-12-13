@@ -93,7 +93,7 @@ export function AskEarlyRx({ role, raised, variant = "fab" }: { role: AskRole; r
           role="dialog"
           aria-label="Ask EarlyRx"
           className={cx(
-            "w-[min(92vw,420px)] space-y-3 rounded-xl border border-border bg-surface p-4 text-text shadow-3",
+            "max-h-[calc(100dvh-7rem)] w-[min(92vw,420px)] space-y-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-4 text-text shadow-3",
             variant === "rail" ? "fixed bottom-4 left-[244px] z-50 xl:left-[268px]" : "mb-3",
           )}
         >
@@ -116,6 +116,7 @@ export function AskEarlyRx({ role, raised, variant = "fab" }: { role: AskRole; r
             onLangChange={setLang}
             onUtterance={handle}
             compact
+            labels={{ thinking: { en: "Looking it up", hi: "देख रहे हैं" } }}
           />
           {answer && (answer.facts.length > 0 || answer.links.length > 0) && (
             <div className="space-y-2 text-sm">
@@ -153,12 +154,12 @@ export function AskEarlyRx({ role, raised, variant = "fab" }: { role: AskRole; r
         aria-label={open ? "Close Ask EarlyRx" : "Ask EarlyRx by voice"}
         className={
           variant === "rail"
-            ? "flex min-h-11 w-full items-center gap-3 rounded-md border border-shellFg/20 px-3 text-[0.9375rem] font-medium text-shellFg hover:bg-shellActive"
-            : "ml-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accentFg shadow-3 hover:brightness-110"
+            ? "flex min-h-11 w-full items-center gap-3 rounded-md border border-white/15 px-3 text-[0.9375rem] font-medium text-shellFg hover:bg-shellActive"
+            : "ml-auto flex min-h-12 items-center gap-2 rounded-full bg-accent px-4 font-semibold text-accentFg shadow-3 hover:brightness-110"
         }
       >
         <MessageCircleQuestion size={variant === "rail" ? 18 : 20} aria-hidden="true" />
-        {variant === "rail" && <span>Ask EarlyRx</span>}
+        <span>{variant === "rail" ? "Ask EarlyRx" : "Ask"}</span>
         {variant === "rail" && (
           <span lang="hi" className="ml-auto text-sm text-shellMuted">
             पूछिए

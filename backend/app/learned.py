@@ -7,15 +7,19 @@ suggestion for every shop, still amber, so one clerk's slip never turns green fo
 
 Safety: a word that is a catalogue item's own brand name is never learned, a word must have letters and at least
 three characters, and the newest correction wins, so a wrong lesson is undone by correcting it once.
+
+Idea after SuppliAgent's catalog matching, which keeps learned descriptions per customer (MIT); written here.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .catalogue import Catalogue, normalise
 from .models import Alternative, LineStatus, OrderLine, ParsedOrder
 from .order_reader import FILLERS, UNIT_WORDS
+from .parsing import _flag_twice
 from .spoken import to_latin, words_to_digits
 from .store import Store, utc_now
 
@@ -82,10 +86,10 @@ def learn_from_approval(store: Store, catalogue: Catalogue, *, chemist_id: str, 
     return learned
 
 
-def _lessons(store: Store, word: str) -> tuple[dict[str, dict[str, Any]], dict[str, set[str]]]:
+def _lessons(rows: list[dict[str, Any]], word: str) -> tuple[dict[str, dict[str, Any]], dict[str, set[str]]]:
     """Newest lesson per shop for this word, and which shops currently agree on each item."""
     per_shop: dict[str, dict[str, Any]] = {}
-    for row in store.list_learned_aliases():
+    for row in rows:
         if row.get("word") == word:
             per_shop[row["chemist_id"]] = row  # list is oldest first, so the newest lesson wins
     agree: dict[str, set[str]] = {}
@@ -96,31 +100,55 @@ def _lessons(store: Store, word: str) -> tuple[dict[str, dict[str, Any]], dict[s
 
 def apply_learned(store: Store, catalogue: Catalogue, parsed: ParsedOrder) -> ParsedOrder:
     """Use earlier corrections on lines EarlyRx is unsure of. Lines already read with certainty are left alone."""
-    if not any(ln.status != "matched" for ln in parsed.lines) or not store.list_learned_aliases():
+    if not any(ln._name_only for ln in parsed.lines):
+        return parsed
+    rows = store.list_learned_aliases()
+    if not rows:
         return parsed
     lines: list[OrderLine] = []
     changed = False
     for line in parsed.lines:
-        new = _apply_one(store, catalogue, parsed.chemist_id, line)
+        new = _apply_one(rows, catalogue, parsed.chemist_id, line)
         changed = changed or new is not line
         lines.append(new)
-    return parsed.model_copy(update={"lines": lines}) if changed else parsed
+    return parsed.model_copy(update={"lines": _flag_twice(lines)}) if changed else parsed
 
 
-def _apply_one(store: Store, catalogue: Catalogue, chemist_id: str, line: OrderLine) -> OrderLine:
-    if line.status == "matched" or not line.raw_text:
+# Doubts a learned name settles: which item was meant. Every other reason on a line (no count said, tablets turned
+# into strips, a carton, a fraction, a count said twice) is about how many or which pack, and a name cannot settle it.
+_NAME_DOUBT = re.compile(
+    r"is only a bare name and \d+ catalogue items share it|No single item was clear from what was said|"
+    r"which is not a listed spelling of|Could also be .*the strength was not clear|Confidence is below 80%|"
+    r"No catalogue item matches this wording|Pick one or leave it out|Gemini chose|Gemini returned a code")
+
+
+def _other_doubts(reason: str | None) -> str:
+    """The sentences of a line's reason that are not about which item was meant."""
+    parts = re.split(r"(?<=[.?!])\s+(?=[A-Z0-9'\"‘“])", (reason or "").strip())
+    return " ".join(p for p in parts if p and not _NAME_DOUBT.search(p))
+
+
+def _apply_one(rows: list[dict[str, Any]], catalogue: Catalogue, chemist_id: str, line: OrderLine) -> OrderLine:
+    if not line._name_only or line.status == "matched" or not line.raw_text:
         return line
     word = spoken_product(line.raw_text, line.qty)
     if len(word) < MIN_CHARS:
         return line
-    per_shop, agree = _lessons(store, word)
+    per_shop, agree = _lessons(rows, word)
     own = per_shop.get(chemist_id)
     if own and (sku := catalogue.get(own["sku_id"])):
+        if line.unit and line.unit not in {sku.unit, "box"}:
+            return line
         when = str(own.get("at", ""))[:10]
-        return _with_sku(catalogue, line, sku.sku_id, "matched", 0.95,
-                         f"Learned: this shop's '{word}' was corrected to {sku.brand} on {when}.")
+        said = f"Learned: this shop's '{word}' was corrected to {sku.brand} on {when}."
+        if rest := _other_doubts(line.reason):
+            # The name is settled; the count or the pack is not, so the line still waits for a person.
+            return _with_sku(catalogue, line, sku.sku_id, "uncertain", min(line.confidence, 0.75), f"{said} {rest}")
+        return _with_sku(catalogue, line, sku.sku_id, "matched", 0.95, said)
     shared = [(sku_id, shops) for sku_id, shops in agree.items() if len(shops) >= SHOPS_FOR_EVERYONE]
     if len(shared) == 1 and (sku := catalogue.get(shared[0][0])):
+        if line.unit and line.unit not in {sku.unit, "box"}:
+            return line
         n = len(shared[0][1])
         return _with_sku(catalogue, line, sku.sku_id, "uncertain", max(line.confidence, 0.8),
                          f"{n} other shops' '{word}' was corrected to {sku.brand}. Please check.")
@@ -137,5 +165,5 @@ def _with_sku(catalogue: Catalogue, line: OrderLine, sku_id: str, status: LineSt
     return line.model_copy(update={
         "sku_id": sku_id, "brand": sku.brand, "strength": sku.strength, "form": sku.form, "molecule": sku.molecule,
         "group": sku.group, "unit": unit, "status": status, "confidence": confidence, "reason": reason, "learned": True,
-        "alternatives": alternatives,
+        "alternatives": alternatives, "how": [*line.how, f"Then a past clerk correction changed it to {sku.brand}."],
     })

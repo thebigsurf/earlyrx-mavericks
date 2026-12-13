@@ -1,13 +1,14 @@
 import { Check, Clock, X } from "lucide-react";
 import { cx } from "../../lib/format";
 import type { TimeStep, Timeliness } from "../../types";
+import { MeterBar } from "./Layout";
 
-const STATUS: Record<TimeStep["status"], { word: string; tone: string; border?: string }> = {
-  met: { word: "On target", tone: "text-normal", border: "border-border" },
-  missed: { word: "Over target", tone: "text-alert", border: "border-alert" },
-  running: { word: "In progress", tone: "text-text", border: "border-accent" },
-  late: { word: "Over target, still open", tone: "text-alert", border: "border-alert" },
-  waiting: { word: "Not started", tone: "text-muted", border: "border-border" },
+export const STATUS: Record<TimeStep["status"], { word: string; tone: string; bar: string; border?: string }> = {
+  met: { word: "On target", tone: "text-normal", bar: "bg-normal", border: "border-border" },
+  missed: { word: "Over target", tone: "text-alert", bar: "bg-alert", border: "border-alert" },
+  running: { word: "In progress", tone: "text-text", bar: "bg-accent", border: "border-accent" },
+  late: { word: "Over target, still open", tone: "text-alert", bar: "bg-alert", border: "border-alert" },
+  waiting: { word: "Not started", tone: "text-muted", bar: "bg-border", border: "border-border" },
 };
 
 export function days(n: number | null): string {
@@ -33,25 +34,33 @@ export function TimelinessStrip({ timeliness }: { timeliness: Timeliness }) {
         <h2 id="t717-h" className="m-0 text-h3">7-1-7 timeliness</h2>
         <p className="m-0 text-sm text-muted">Target: detect in 7 days, notify in 1, respond in 7.</p>
       </div>
-      <ol className="m-0 grid list-none rounded-lg border border-border bg-surface p-0 md:grid-cols-3 md:divide-x md:divide-border [&>li+li]:border-t [&>li+li]:border-border md:[&>li+li]:border-t-0">
+      <ol className="m-0 list-none divide-y divide-border rounded-lg border border-border bg-surface p-0">
         {timeliness.steps.map((s) => {
           const st = STATUS[s.status];
+          // The scale runs to 1.5x the target, so the tick (the target) sits two thirds along and an overrun still shows.
+          const scale = s.target_days * 1.5;
           return (
-            <li key={s.key} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm" title={`From ${s.start} to ${s.end}`}>
-              <span>
-                <span className="font-semibold">{s.label}</span>{" "}
-                <span className="mono text-base">{s.status === "waiting" ? "–" : days(s.days)}</span>
-                <span className="text-muted"> / {s.target_days}</span>
-              </span>
-              <span className={cx("inline-flex items-center gap-1 font-semibold", st.tone)}>
-                <Icon status={s.status} />
-                {st.word}
-              </span>
+            <li key={s.key} className="space-y-1.5 px-4 py-2.5 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span>
+                  <span className="font-semibold">{s.label}</span>{" "}
+                  <span className="mono text-base">{s.status === "waiting" ? "–" : days(s.days)}</span>
+                  <span className="text-muted"> / {s.target_days}</span>
+                </span>
+                <span className={cx("inline-flex items-center gap-1 font-semibold", st.tone)}>
+                  <Icon status={s.status} />
+                  {st.word}
+                </span>
+              </div>
+              <MeterBar value={s.status === "waiting" ? 0 : (s.days ?? 0)} max={scale} mark={s.target_days} tone={st.bar} />
+              <p className="m-0 text-xs text-muted">
+                From {s.start} to {s.end}
+              </p>
             </li>
           );
         })}
       </ol>
-      <p className="m-0 text-xs text-muted">Detection is counted on the order data&apos;s dates; notify and respond on the clock.</p>
+      <p className="m-0 text-xs text-muted">Detect is the days from the first rise in orders to the first day EarlyRx would have flagged it, counted on the order data&apos;s dates (the orders may have stayed above normal for longer since). Notify and respond are counted on the clock.</p>
     </section>
   );
 }

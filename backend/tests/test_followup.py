@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.followup import classify, merge_lines, rule_words, rupees_words, yes_no
 
-from .conftest import needs_real_data
+from .conftest import REAL_DATA, make_settings, needs_real_data
 
 pytestmark = needs_real_data
 
@@ -314,3 +314,17 @@ def test_delivery_rule_respects_the_cut_off_in_ist():
     assert delivery_rule("today, by 4 pm", "2026-12-01T10:30:00+05:30") == "today, by 4 pm"
     assert delivery_rule("tomorrow morning", "2026-12-01T22:00:00+05:30") == "tomorrow morning"
     assert delivery_rule("today, by 4 pm", "") == "today, by 4 pm"
+
+
+@needs_real_data
+def test_storing_a_change_is_throttled_like_sending_an_order(tmp_path) -> None:  # noqa: ANN001
+    """/followup/apply writes to the order, so it sits behind the same per-IP window as /chemist/send."""
+    from app.main import create_app
+    from app.store import LocalStore
+
+    app = create_app(make_settings(tmp_path, REAL_DATA, rate_limit_per_min=1), LocalStore(tmp_path / "state.json"))
+    body = {"chemist_id": "CH001", "changes": [{"action": "add", "name": "Dolo 650", "qty": 1}]}
+    with TestClient(app) as client:
+        first = client.post("/api/followup/apply", json=body)
+        second = client.post("/api/followup/apply", json=body)
+    assert first.status_code != 429 and second.status_code == 429

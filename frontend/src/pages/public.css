@@ -67,3 +67,18 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .pub-thumb img, :root:not([data-theme="light"]) .pub-photo { filter: brightness(0.72) sepia(0.15); }
 }
+
+/* The Register at night. The shared tokens no longer carry the paper/ink/khaki set, so these pages keep their own;
+   the light values are the fallbacks written into each rule above. */
+:root[data-theme="dark"] .pub {
+  --paper: #1B1913; --paper2: #24211A; --rule: #34405A; --margin: #A4493A;
+  --ink: #B3C5F2; --ink2: #F0E7D2;
+  --khaki: #2F2718; --khaki-d: #5A4A2E; --khaki-ink: #F0E3C2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pub {
+    --paper: #1B1913; --paper2: #24211A; --rule: #34405A; --margin: #A4493A;
+    --ink: #B3C5F2; --ink2: #F0E7D2;
+    --khaki: #2F2718; --khaki-d: #5A4A2E; --khaki-ink: #F0E3C2;
+  }
+}

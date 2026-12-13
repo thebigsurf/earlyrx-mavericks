@@ -32,6 +32,18 @@ MAX_LINES = 8
 OVERDUE_DAYS = 3  # an item overdue by more than this is left out rather than pushed
 SIM_NOTE = "From this shop's simulated order history (90 days) and live orders in the demo."
 
+# The only medicines an alert may add stock for: oral rehydration and supportive items a chemist sells over the
+# counter. An outbreak alert must never push antibiotics (Norflox, Oflox-OZ, Metrogyl), antimotility drugs
+# (loperamide), antiemetics or anything else that needs a prescription: stocking those up on the strength of an
+# unconfirmed order signal invites over-the-counter antibiotic use, which public-health guidance for diarrhoea warns
+# against (ORS and zinc are the treatment). Such items still get their ordinary runs-out-soon line from the shop's
+# own demand, with no extra units and no alert badge. Matched on the whole molecule, so a combination is never allowed.
+ALERT_TOP_UP_MOLECULES = frozenset({
+    "oral rehydration salts",  # ORS, Electral
+    "zinc sulphate",
+    "saccharomyces boulardii", "lactic acid bacillus", "lactobacillus", "bacillus clausii",  # probiotics
+})
+
 
 @dataclass
 class ItemHistory:
@@ -52,6 +64,11 @@ def _per_week(rate: float) -> str:
 def boost_factor(ratio: float) -> float:
     """Half the alert's rise, capped: a 6.6x rise in orders across a pin code is not 6.6x more for one shop to stock."""
     return round(min(1 + max(ratio - 1, 0) * 0.5, BOOST_CAP), 2)
+
+
+def alert_top_up_allowed(molecule: str) -> bool:
+    """True only for the oral rehydration and supportive items in ALERT_TOP_UP_MOLECULES."""
+    return molecule.strip().lower() in ALERT_TOP_UP_MOLECULES
 
 
 def histories(rows: Iterable[tuple[str, date, float]]) -> dict[str, ItemHistory]:
@@ -129,7 +146,8 @@ def suggest(chemist: dict[str, Any], catalogue: Catalogue, alerts: list[Alert], 
         if sku is None or plan is None:
             continue
         rate, runs_out, days_left = plan
-        alert = rising.get(sku.group)
+        # Never for antibiotics or other prescription items: see ALERT_TOP_UP_MOLECULES.
+        alert = rising.get(sku.group) if alert_top_up_allowed(sku.molecule) else None
         horizon = HORIZON_DAYS + (4 if alert else 0)  # a rising item is worth topping up a little earlier
         if days_left > horizon or days_left < -OVERDUE_DAYS:
             continue  # long overdue: the shop likely bought it elsewhere or sells less now; not ours to push
@@ -167,7 +185,8 @@ def _radar_lines(chemist: dict[str, Any], catalogue: Catalogue, rising: dict[str
         alert = rising.get(item.group)
         if item.pin != chemist["pin"] or alert is None:
             continue
-        for r in item.skus[:3]:
+        allowed = [r for r in item.skus if (c := catalogue.get(r.sku_id)) and alert_top_up_allowed(c.molecule)]
+        for r in allowed[:3]:
             sku = catalogue.get(r.sku_id)
             h = hist.get(r.sku_id)
             if sku is None or r.sku_id in taken or (h is not None and (today - h.last).days <= 3):

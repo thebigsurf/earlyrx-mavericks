@@ -1,15 +1,18 @@
 import { ArrowLeft, Cpu, FileSearch, RefreshCw, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cx, fmtDate, fmtTime, langName, langOf, plural } from "../../lib/format";
-import { countLines, highlightSegments, isActive, isEdited, needsCheck, type EditableLine, type Work } from "../../lib/order";
+import { countLines, highlightSegments, isActive, needsCheck, type EditableLine, type Work } from "../../lib/order";
 import { useRefData } from "../../lib/refdata";
 import type { CatalogueItem, MessageType } from "../../types";
 import { Button } from "../ui/Button";
 import { ErrorPanel, Skeleton } from "../ui/States";
+import { BillingExport } from "./BillingExport";
+import { FollowUpNote } from "./FollowUpNote";
 import { HandsFreeReview } from "./HandsFreeReview";
 import { AddLine, OrderLines } from "./OrderLines";
-import { FollowUpNote } from "./FollowUpNote";
+import { HowItDecided } from "../HowItDecided";
+import { ClampText, SplitBar } from "./Layout";
 
 export interface WorkspaceMessage {
   id: string;
@@ -35,8 +38,6 @@ interface Props {
   onReread: () => void;
   onManual: () => void;
   onSkip: () => void;
-  /** Open the next new order, shown once this one is approved. */
-  onNext?: () => void;
   onApprove: () => void;
   onBack?: () => void;
 }
@@ -68,8 +69,7 @@ function ParseProgress({ startedAt, type }: { startedAt: number; type: MessageTy
             {i === current && <span className="sr-only"> (now)</span>}
           </li>
         ))}
-        {/* Hidden from screen readers: a counter inside a live region would be read out four times a second. */}
-        <li aria-hidden="true" className="mono ml-auto text-sm text-muted">{secs.toFixed(1)} s</li>
+        <li className="mono ml-auto text-sm text-muted">{secs.toFixed(1)} s</li>
       </ol>
       {secs > 8 && <p className="m-0 text-sm text-muted">Still working. The AI can take a few seconds on voice notes.</p>}
       <div aria-hidden="true" className="space-y-2">
@@ -81,7 +81,8 @@ function ParseProgress({ startedAt, type }: { startedAt: number; type: MessageTy
   );
 }
 
-function SourcePanel({ message, work, lang }: { message: WorkspaceMessage; work: Work; lang: string }) {
+/** The message as it arrived, held to a few lines: the full text, audio and photo zoom stay one tap away. */
+function SourcePanel({ message, work, lang, lines }: { message: WorkspaceMessage; work: Work; lang: string; lines: 2 | 3 }) {
   const [zoom, setZoom] = useState(false);
   useEffect(() => {
     if (!zoom) return;
@@ -96,74 +97,74 @@ function SourcePanel({ message, work, lang }: { message: WorkspaceMessage; work:
   const unsure = work.lines.filter(needsCheck).map((l) => l.line.raw_text);
   const segments = highlightSegments(transcript, unsure);
 
+  const title = message.type === "voice" ? "Voice note and transcript" : message.type === "photo" ? "Photo of the list" : "Message text";
+
   return (
-    <details open className="rounded-lg border border-border bg-surface">
-      <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold">
-        {message.type === "voice" ? "Voice note and transcript" : message.type === "photo" ? "Photo of the list" : "Message text"}
-      </summary>
-      <div className="grid gap-4 border-t border-border p-4 xl:grid-cols-2">
-        {message.type === "voice" && (
-          <>
-            {message.mediaUrl ? (
-              <audio controls src={message.mediaUrl} className="w-full" aria-label="Play the voice note" />
+    <section aria-label={title} className="min-w-0 space-y-1.5">
+      <h3 className="label-xs m-0">{title}</h3>
+      {message.type === "voice" && (
+        <>
+          {message.mediaUrl ? (
+            <audio controls src={message.mediaUrl} className="h-10 w-full" aria-label="Play the voice note" />
+          ) : (
+            <p className="m-0 text-sm text-muted">The audio is not stored after it is read.</p>
+          )}
+          <div>
+            <p className="label-xs mb-1">{langName(work.parsed?.language ?? lang)} transcript</p>
+            {transcript ? (
+              <ClampText lines={lines} lang={langOf(work.parsed?.language ?? lang)} moreLabel="Show full transcript" className="leading-relaxed">
+                {segments.map((s, i) =>
+                  s.hit ? (
+                    <mark key={i} className="bg-transparent text-text underline decoration-confUnc decoration-2 [text-decoration-style:dotted]">
+                      {s.text}
+                    </mark>
+                  ) : (
+                    <span key={i}>{s.text}</span>
+                  ),
+                )}
+              </ClampText>
             ) : (
-              <p className="m-0 text-sm text-muted">The audio is not stored after it is read.</p>
+              <p className="m-0 text-sm text-muted">{work.phase === "parsing" ? "Listening..." : "No transcript."}</p>
             )}
-            <div>
-              <p className="label-xs mb-1">{langName(work.parsed?.language ?? lang)} transcript</p>
-              {transcript ? (
-                <p lang={langOf(work.parsed?.language ?? lang)} className="m-0 leading-relaxed">
-                  {segments.map((s, i) =>
-                    s.hit ? (
-                      <mark key={i} className="bg-transparent text-text underline decoration-confUnc decoration-2 [text-decoration-style:dotted]">
-                        {s.text}
-                      </mark>
-                    ) : (
-                      <span key={i}>{s.text}</span>
-                    ),
-                  )}
-                </p>
-              ) : (
-                <p className="m-0 text-sm text-muted">{work.phase === "parsing" ? "Listening..." : "No transcript."}</p>
-              )}
-              {unsure.length > 0 && <p className="mt-2 text-xs text-muted">Dotted underline marks words behind lines that need a check.</p>}
-            </div>
-          </>
-        )}
-        {message.type === "photo" && (
-          <>
-            {message.mediaUrl ? (
-              <button
-                type="button"
-                onClick={() => setZoom((z) => !z)}
-                aria-label={zoom ? "Shrink the photo" : "Zoom into the photo"}
-                aria-pressed={zoom}
-                className={cx("block overflow-auto rounded-lg border border-border", zoom ? "cursor-zoom-out" : "cursor-zoom-in")}
-              >
-                <img
-                  src={message.mediaUrl}
-                  alt="Photo of the chemist's handwritten medicine list"
-                  className={cx("max-w-none", zoom ? "w-[200%]" : "w-full max-h-72 object-contain")}
-                />
-              </button>
-            ) : (
-              <p className="m-0 text-sm text-muted">The photo is not stored after it is read.</p>
-            )}
-            <div>
-              <p className="label-xs mb-1">What the AI read from the photo</p>
-              <p lang={langOf(work.parsed?.language ?? lang)} className="m-0 whitespace-pre-line leading-relaxed">
-                {transcript || (work.phase === "parsing" ? "Reading..." : "No text was read.")}
-              </p>
-            </div>
-          </>
-        )}
-        {message.type === "text" && (
-          <blockquote lang={lang} className="m-0 rounded-md border border-border bg-sunken p-3 xl:col-span-2">
+            {unsure.length > 0 && <p className="m-0 mt-1 text-xs text-muted">Dotted underline marks words behind lines that need a check.</p>}
+          </div>
+        </>
+      )}
+      {message.type === "photo" && (
+        <div className={cx("grid gap-3", !zoom && "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
+          {message.mediaUrl ? (
+            <button
+              type="button"
+              onClick={() => setZoom((z) => !z)}
+              aria-label={zoom ? "Shrink the photo" : "Zoom into the photo"}
+              aria-pressed={zoom}
+              className={cx("block overflow-auto rounded-lg border border-border", zoom ? "max-h-[70dvh] cursor-zoom-out" : "cursor-zoom-in")}
+            >
+              <img
+                src={message.mediaUrl}
+                alt="Photo of the chemist's handwritten medicine list"
+                className={cx("max-w-none", zoom ? "w-[200%]" : "w-full max-h-28 object-contain")}
+              />
+            </button>
+          ) : (
+            <p className="m-0 text-sm text-muted">The photo is not stored after it is read.</p>
+          )}
+          <div className="min-w-0">
+            <p className="label-xs mb-1">What the AI read from the photo</p>
+            <ClampText lines={3} lang={langOf(work.parsed?.language ?? lang)} moreLabel="Show full text" className="whitespace-pre-line leading-relaxed">
+              {transcript || (work.phase === "parsing" ? "Reading..." : "No text was read.")}
+            </ClampText>
+          </div>
+        </div>
+      )}
+      {message.type === "text" && (
+        <blockquote className="m-0 rounded-md border border-border bg-sunken px-3 py-2">
+          <ClampText lines={lines} lang={lang}>
             {message.text}
-          </blockquote>
-        )}
-      </div>
-    </details>
+          </ClampText>
+        </blockquote>
+      )}
+    </section>
   );
 }
 
@@ -195,28 +196,13 @@ export function OrderWorkspace(props: Props) {
     counts.pending > 0
       ? `${plural(counts.pending, "line")} still ${counts.pending === 1 ? "needs" : "need"} a check.`
       : badQty > 0
-        ? `${plural(badQty, "line")} ${badQty === 1 ? "has" : "have"} no quantity. Enter 1 or more.`
+        ? `${plural(badQty, "line")} ${badQty === 1 ? "has" : "have"} an invalid quantity. Enter a whole number from 1 to 10,000.`
         : noSku > 0
           ? `${plural(noSku, "line")} ${noSku === 1 ? "has" : "have"} no product. Pick one or remove it.`
           : active.length === 0
             ? "Add at least one line before you approve."
             : "";
   const canApprove = reason === "" && !readOnly && work.phase === "ready" && !approving;
-
-  // Re-reading starts the order again from the message, so it asks first once the clerk has changed anything.
-  const hasEdits = work.lines.some((l) => l.resolution !== "none" || isEdited(l)) || work.dismissedNA.length > 0;
-  const [askReread, setAskReread] = useState(false);
-  const keepRef = useRef<HTMLButtonElement>(null);
-  const rereadRef = useRef<HTMLButtonElement>(null);
-  const refocusReread = useRef(false);
-  useEffect(() => setAskReread(false), [message.id, work.phase]);
-  useEffect(() => {
-    if (askReread) keepRef.current?.focus();
-    else if (refocusReread.current) {
-      refocusReread.current = false;
-      rereadRef.current?.focus();
-    }
-  }, [askReread]);
 
   const pendingUncertain = work.lines.filter((l) => needsCheck(l) && l.ai?.status === "uncertain").length;
   const pendingUnknown = work.lines.filter((l) => needsCheck(l) && l.ai?.status === "unknown").length;
@@ -231,11 +217,12 @@ export function OrderWorkspace(props: Props) {
 
   const model = work.parsed?.model;
   const latency = work.parsed ? (work.parsed.latency_ms / 1000).toFixed(1) : null;
+  const handsFree = !readOnly && !approving && work.phase === "ready";
   const auditLink = `${location.pathname}?${new URLSearchParams({ ...(message.id ? { msg: message.id } : {}), view: "audit" }).toString()}`;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="relative min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-5">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {(work.phase === "ready" || work.phase === "error") && !readOnly && (
           <button
             type="button"
@@ -251,29 +238,20 @@ export function OrderWorkspace(props: Props) {
           </button>
         )}
 
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-h1">{chemist?.shop_name ?? message.chemist_id}</h2>
-            <p className="m-0 mt-1.5 text-[0.9375rem] text-muted">
-              {chemist?.owner_first_name} · <span className="mono text-text">{chemist?.pin}</span> {chemist ? areaOf(chemist.pin) : ""} ·{" "}
-              {langName(lang)} · {fmtDate(message.received_at)}, <time>{fmtTime(message.received_at)}</time>
-              {chemist?.software && <> · bills in <span className="capitalize">{chemist.software}</span></>}
-            </p>
-          </div>
-          {(model || health?.offline) && (
-            <p className="m-0 flex items-center gap-1.5 text-sm text-muted" title={model ?? undefined}>
-              <Cpu size={14} aria-hidden="true" />
-              {model === "offline-sample" ? "Demo sample, read in advance" : health?.offline || model?.startsWith("offline") ? "Read by built-in rules (offline)" : "Read by Gemini"}
-              {latency && <span>· {latency} s</span>}
-            </p>
-          )}
+        <header className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <h2 className="text-h2">{chemist?.shop_name ?? message.chemist_id}</h2>
+          <p className="m-0 text-sm text-muted">
+            {chemist?.owner_first_name} · <span className="mono text-text">{chemist?.pin}</span> {chemist ? areaOf(chemist.pin) : ""} ·{" "}
+            {langName(lang)} · {fmtDate(message.received_at)}, <time>{fmtTime(message.received_at)}</time>
+            {chemist?.software && <> · bills in <span className="capitalize">{chemist.software}</span></>}
+          </p>
         </header>
 
         <FollowUpNote note={work.parsed?.followup} removed={work.parsed?.removed_lines} />
 
         {readOnly && (
-          <div className="flex flex-wrap items-center gap-5 rounded-lg border border-border bg-surface p-4" role="status">
-            <span className="stamp stamp-press text-stamp">
+          <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface px-4 py-2" role="status">
+            <span className="stamp stamp-press text-normal">
               <span className="text-2xl">Approved</span>
               <span lang="hi" className="mt-0.5 text-sm normal-case tracking-normal">पास</span>
             </span>
@@ -286,23 +264,80 @@ export function OrderWorkspace(props: Props) {
                 View in the audit log
               </Link>
             </span>
-            {props.onNext && (
-              <Button variant="secondary" className="ml-auto" onClick={props.onNext}>
-                Next order
-              </Button>
-            )}
+            {work.orderId && <span className="ml-auto"><BillingExport orderId={work.orderId} /></span>}
           </div>
         )}
 
-        <SourcePanel message={message} work={work} lang={lang} />
+        {/* The hands-free card keeps this one place in the tree, so a pending "haan" is never lost to a re-mount. */}
+        <div className={cx("grid gap-3", handsFree && "xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start")}>
+          {handsFree && (
+            <HandsFreeReview
+              key={`${message.id}:${approver}`}
+              lines={work.lines}
+              catalogue={catalogue}
+              defaultLang={lang}
+              pending={counts.pending}
+              canApprove={canApprove}
+              blockReason={reason}
+              onUpdateLine={props.onUpdateLine}
+              onAddLine={props.onAddLine}
+              onApprove={props.onApprove}
+            />
+          )}
+          <div
+            className={cx(
+              "min-w-0 rounded-lg border border-border bg-surface p-3",
+              handsFree ? "grid content-start gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:grid-cols-1" : "grid content-start gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]",
+            )}
+          >
+            <SourcePanel message={message} work={work} lang={lang} lines={2} />
+            {(work.phase === "ready" || work.phase === "approved") && (
+              <section aria-labelledby="summary-h" className="min-w-0 space-y-2">
+                <h2 id="summary-h" className="sr-only">Summary</h2>
+                <ul className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+                  <li><span className="inline-flex min-h-7 items-center rounded-md border border-border px-2 text-sm font-medium">{plural(counts.total, "line")}</span></li>
+                  <li><span className="inline-flex min-h-7 items-center rounded-md border border-confHigh px-2 text-sm font-semibold text-confHigh">{matchedNow} matched</span></li>
+                  {pendingUncertain > 0 && (
+                    <li>
+                      <button type="button" onClick={() => jumpToStatus("uncertain")} className="inline-flex min-h-10 items-center rounded-md border border-confUnc bg-confUncBg px-2.5 text-sm font-semibold text-confUnc">
+                        {pendingUncertain} check this
+                      </button>
+                    </li>
+                  )}
+                  {pendingUnknown > 0 && (
+                    <li>
+                      <button type="button" onClick={() => jumpToStatus("unknown")} className="inline-flex min-h-10 items-center rounded-md border border-confUnk bg-confUnkBg px-2.5 text-sm font-semibold text-confUnk">
+                        {pendingUnknown} not found
+                      </button>
+                    </li>
+                  )}
+                </ul>
+                <SplitBar
+                  parts={[
+                    { value: matchedNow, className: "bg-confHigh" },
+                    { value: pendingUncertain, className: "bg-confUnc" },
+                    { value: pendingUnknown, className: "bg-confUnk" },
+                  ]}
+                />
+                {!readOnly && work.lines.length > 0 && <p className="m-0 text-[0.9375rem] font-semibold" aria-live="polite">{summaryText}</p>}
+                {!readOnly && work.lines.length === 0 && (
+                  <div className="rounded-lg border border-dashed border-borderStrong p-3">
+                    <p className="m-0 font-semibold">No medicines found in this message.</p>
+                    <p className="m-0 mt-1 text-sm text-muted">Add the lines yourself below, or try reading it again.</p>
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
 
         {work.phase === "parsing" && <ParseProgress startedAt={work.startedAt} type={message.type} />}
 
         {work.phase === "error" && (
           <div className="space-y-3">
-            <ErrorPanel message={work.error?.message ?? "We could not read this message."} detail={work.error?.detail} />
+            <ErrorPanel message="We could not read this message." detail={work.error?.detail || work.error?.message} />
             <div className="flex flex-wrap gap-2">
-              <Button onClick={props.onReread} icon={<RefreshCw size={16} aria-hidden="true" />}>
+              <Button disabled={approving} onClick={props.onReread} icon={<RefreshCw size={16} aria-hidden="true" />}>
                 Try again
               </Button>
               <Button variant="secondary" onClick={props.onManual}>
@@ -314,61 +349,30 @@ export function OrderWorkspace(props: Props) {
 
         {(work.phase === "ready" || work.phase === "approved") && (
           <>
-            <section aria-labelledby="summary-h" className="space-y-3">
-              <h2 id="summary-h" className="sr-only">Summary</h2>
-              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-                <li><span className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-sm font-medium">{plural(counts.total, "line")}</span></li>
-                <li><span className="inline-flex min-h-9 items-center rounded-md border border-confHigh px-3 text-sm font-semibold text-confHigh">{matchedNow} matched</span></li>
-                {pendingUncertain > 0 && (
-                  <li>
-                    <button type="button" onClick={() => jumpToStatus("uncertain")} className="inline-flex min-h-9 items-center rounded-md border border-confUnc bg-confUncBg px-3 text-sm font-semibold text-confUnc">
-                      {pendingUncertain} check this
-                    </button>
-                  </li>
-                )}
-                {pendingUnknown > 0 && (
-                  <li>
-                    <button type="button" onClick={() => jumpToStatus("unknown")} className="inline-flex min-h-9 items-center rounded-md border border-confUnk bg-confUnkBg px-3 text-sm font-semibold text-confUnk">
-                      {pendingUnknown} not found
-                    </button>
-                  </li>
-                )}
-              </ul>
-              {!readOnly && work.lines.length > 0 && <p className="m-0 text-lg font-medium" aria-live="polite">{summaryText}</p>}
-              {!readOnly && work.lines.length === 0 && (
-                <div className="rounded-lg border border-dashed border-borderStrong p-4">
-                  <p className="m-0 font-semibold">No medicines found in this message.</p>
-                  <p className="m-0 mt-1 text-sm text-muted">Add the lines yourself below, or try reading it again.</p>
-                </div>
-              )}
-            </section>
-
-            {!readOnly && work.phase === "ready" && (
-              <HandsFreeReview
-                key={message.id}
-                lines={work.lines}
-                catalogue={catalogue}
-                defaultLang={lang}
-                pending={counts.pending}
-                canApprove={canApprove}
-                blockReason={reason}
-                onUpdateLine={props.onUpdateLine}
-                onAddLine={props.onAddLine}
-                onApprove={props.onApprove}
-              />
-            )}
-
             <OrderLines
               lines={work.lines}
               lang={lang}
               catalogue={catalogue}
-              readOnly={readOnly}
+              readOnly={readOnly || approving}
               onUpdate={props.onUpdateLine}
             />
 
-            {!readOnly && (
+            {work.parsed && <HowItDecided decided={work.parsed.decided} lines={work.parsed.lines} />}
+
+            {(!readOnly || model || health?.offline) && (
               <div className="flex flex-wrap items-start gap-3">
-                <AddLine catalogue={catalogue} onAdd={(item) => props.onAddLine(item)} />
+                {!readOnly && <AddLine catalogue={catalogue} onAdd={(item) => props.onAddLine(item)} />}
+                {(model || health?.offline) && (
+                  <p className="m-0 ml-auto flex min-h-9 items-center gap-1.5 text-sm text-muted" title={model ?? undefined}>
+                    <Cpu size={14} aria-hidden="true" />
+                    {model === "offline-rules"
+                      ? "Read by EarlyRx's own rules, no AI call"
+                      : health?.offline
+                        ? "Demo mode, pre-recorded reading"
+                        : `Read by ${model}`}
+                    {latency && <span>· {latency} s</span>}
+                  </p>
+                )}
               </div>
             )}
 
@@ -388,8 +392,8 @@ export function OrderWorkspace(props: Props) {
               </details>
             )}
 
-            <section aria-labelledby="na-h" className="space-y-2">
-              <h2 id="na-h" className="text-h3">
+            <section aria-labelledby="na-h" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h2 id="na-h" className="text-base font-semibold">
                 Not available <span lang="hi" className="text-muted">/ नहीं है</span>
               </h2>
               {naLines.length + naApi.length === 0 ? (
@@ -397,12 +401,12 @@ export function OrderWorkspace(props: Props) {
               ) : (
                 <>
                   <p className="m-0 text-sm text-muted">These were asked for but are not in your stock list.</p>
-                  <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                  <ul className="m-0 flex basis-full list-none flex-wrap gap-2 p-0">
                     {naApi.map((t) => (
                       <li key={`api-${t}`} className="inline-flex items-center gap-1 rounded-full border border-borderStrong bg-surface py-0.5 pl-3 text-sm">
                         <span lang={lang}>{t}</span>
                         {!readOnly && (
-                          <button type="button" aria-label={`Dismiss ${t}`} onClick={() => props.onDismissNA(t)} className="flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-sunken">
+                          <button type="button" aria-label={`Dismiss ${t}`} onClick={() => props.onDismissNA(t)} className="flex min-h-9 min-w-9 items-center justify-center rounded-full hover:bg-sunken">
                             <X size={14} aria-hidden="true" />
                           </button>
                         )}
@@ -412,7 +416,7 @@ export function OrderWorkspace(props: Props) {
                       <li key={l.key} className="inline-flex items-center gap-1 rounded-full border border-borderStrong bg-surface py-0.5 pl-3 text-sm">
                         <span lang={lang}>{l.line.raw_text}</span>
                         {!readOnly && (
-                          <button type="button" aria-label={`Put ${l.line.raw_text} back on the order`} onClick={() => props.onRestore(l.key)} className="flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-sunken">
+                          <button type="button" aria-label={`Put ${l.line.raw_text} back on the order`} onClick={() => props.onRestore(l.key)} className="flex min-h-9 min-w-9 items-center justify-center rounded-full hover:bg-sunken">
                             <X size={14} aria-hidden="true" />
                           </button>
                         )}
@@ -424,7 +428,7 @@ export function OrderWorkspace(props: Props) {
             </section>
 
             {work.parsed?.notes && (
-              <p className="m-0 rounded-md bg-sunken p-3 text-sm text-muted">
+              <p className="m-0 rounded-md bg-sunken px-3 py-2 text-sm text-muted">
                 <span className="font-semibold text-text">Note from the AI: </span>
                 {work.parsed.notes}
               </p>
@@ -434,19 +438,24 @@ export function OrderWorkspace(props: Props) {
       </div>
 
       {(work.phase === "ready" || work.phase === "error") && !readOnly && (
-        <div className="sticky bottom-[var(--bottom-chrome,0px)] z-10 border-t border-border bg-surface/95 p-3 backdrop-blur-sm md:bottom-0 md:px-5">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="sticky bottom-[var(--bottom-chrome,0px)] border-t border-border bg-surface px-3 py-2.5 md:bottom-0 md:px-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <p className="m-0 text-sm">
               <span className="mono">{counts.total}</span> lines, <span className="mono">{counts.edited}</span> changed by you,{" "}
               <span className="mono">{counts.notAvailable + naApi.length}</span> not available
             </p>
+            {reason && (
+              <p id={reasonId} className="m-0 text-sm font-medium text-confUnc" role="status">
+                {reason}
+              </p>
+            )}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {approvers.length > 1 ? (
                 <>
                   <label htmlFor={approverId} className="text-sm font-medium">
                     Approving as
                   </label>
-                  <select id={approverId} className="input w-auto" value={approver} onChange={(e) => props.onApprover(e.target.value)}>
+                  <select disabled={approving} id={approverId} className="input w-auto" value={approver} onChange={(e) => props.onApprover(e.target.value)}>
                     {approvers.map((a) => (
                       <option key={a} value={a}>
                         {a}
@@ -462,43 +471,9 @@ export function OrderWorkspace(props: Props) {
               <Button variant="ghost" onClick={props.onSkip}>
                 Skip
               </Button>
-              {askReread ? (
-                <div role="group" aria-label="Re-read the message and discard your changes?" className="flex flex-wrap items-center gap-2 rounded-lg border border-confUnc bg-confUncBg px-2 py-1">
-                  <p className="m-0 text-sm font-medium" role="status">
-                    Re-reading discards your changes.
-                  </p>
-                  <Button
-                    ref={keepRef}
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      refocusReread.current = true;
-                      setAskReread(false);
-                    }}
-                  >
-                    Keep my changes
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setAskReread(false);
-                      props.onReread();
-                    }}
-                  >
-                    Discard and re-read
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  ref={rereadRef}
-                  variant="secondary"
-                  onClick={() => (hasEdits ? setAskReread(true) : props.onReread())}
-                  icon={<FileSearch size={16} aria-hidden="true" />}
-                >
-                  Re-read message
-                </Button>
-              )}
+              <Button variant="secondary" disabled={approving} onClick={props.onReread} icon={<FileSearch size={16} aria-hidden="true" />}>
+                Re-read message
+              </Button>
               <Button
                 disabled={!canApprove}
                 loading={approving}
@@ -509,11 +484,6 @@ export function OrderWorkspace(props: Props) {
               </Button>
             </div>
           </div>
-          {reason && (
-            <p id={reasonId} className="m-0 mt-2 text-right text-sm font-medium text-confUnc" role="status">
-              {reason}
-            </p>
-          )}
         </div>
       )}
     </div>

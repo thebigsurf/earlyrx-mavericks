@@ -15,9 +15,9 @@ NUMBER_WORDS: dict[str, int] = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
     "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "hundred": 100,
     # Hinglish
-    "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "che": 6, "chheh": 6,
+    "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "paach": 5, "chhe": 6, "che": 6, "chheh": 6,
     "saat": 7, "aath": 8, "nau": 9, "das": 10, "dus": 10, "gyarah": 11, "barah": 12, "baarah": 12, "pandrah": 15,
-    "bees": 20, "bis": 20, "pachchis": 25, "pachees": 25, "tees": 30, "chalis": 40, "pachas": 50, "pachaas": 50,
+    "bees": 20, "bis": 20, "pachchis": 25, "pachees": 25, "pachchees": 25, "pacchees": 25, "tees": 30, "chalis": 40, "pachas": 50, "pachaas": 50,
     "sau": 100,
     # Devanagari (Hindi and Marathi)
     "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9,
@@ -25,12 +25,28 @@ NUMBER_WORDS: dict[str, int] = {
     "दोन": 2, "पाच": 5, "सहा": 6, "नऊ": 9, "दहा": 10, "वीस": 20, "पन्नास": 50, "शंभर": 100,
     "पाचशे": 500, "सहाशे": 600, "दोनशे": 200, "तीनशे": 300, "चारशे": 400, "पंधरा": 15, "बारा": 12, "तीस ": 30,
     # Latin spellings of Marathi and Devanagari forms, as speech recognisers and transliteration give them
-    "daha": 10, "dahaa": 10, "pach": 5, "saha": 6, "baara": 12, "pandhara": 15, "pannas": 50,
+    "daha": 10, "dahaa": 10, "pach": 5, "saha": 6, "baara": 12, "pandhara": 15, "pannas": 50, "vees": 20, "wees": 20,
     "pachashe": 500, "pachshe": 500, "sahashe": 600, "donshe": 200, 
     "fourteen": 14, "thirteen": 13, "sixteen": 16, "eighteen": 18, "sixty": 60,
+    "seventeen": 17, "nineteen": 19, "seventy": 70, "eighty": 80, "ninety": 90,
+    # Hinglish 13 to 99 as counters say them, in the spellings speech recognisers give
+    "terah": 13, "tehra": 13, "chaudah": 14, "chauda": 14, "chaudha": 14, "pandra": 15, "pandhra": 15, "solah": 16,
+    "sola": 16, "satrah": 17, "satra": 17, "atharah": 18, "athara": 18, "attharah": 18, "unnis": 19, "unees": 19,
+    "unnees": 19, "ikkis": 21, "ekkis": 21, "baais": 22, "bais": 22, "teis": 23, "tais": 23, "chaubis": 24,
+    "chobis": 24, "pachis": 25, "pacchis": 25, "chhabbis": 26, "chabbis": 26, "sattais": 27, "satais": 27,
+    "athais": 28, "atthais": 28, "untees": 29, "unatis": 29, "paintees": 35, "pentis": 35, "chaalis": 40,
+    "chalees": 40, "paintalis": 45, "pentalis": 45, "pachpan": 55, "sattar": 70, "pachattar": 75, "pichattar": 75,
+    "assi": 80, "nabbe": 90, "nabe": 90,
+    "तेरह": 13, "चौदह": 14, "सोलह": 16, "सत्रह": 17, "अठारह": 18, "उन्नीस": 19, "इक्कीस": 21, "बाईस": 22,
+    "तेईस": 23, "चौबीस": 24, "छब्बीस": 26, "चालीस": 40, "पैंतालीस": 45, "साठ": 60, "सत्तर": 70, "पचहत्तर": 75,
+    "अस्सी": 80, "नब्बे": 90, "चौदा": 14, "सोळा": 16, "चाळीस": 40,
+    # Ambiguous words below count only before a unit: "saath" is also "with", "tera" "your", "bara" "big"
+    "saath": 60, "sath": 60, "tera": 13, "bara": 12, "साथ": 60,
 }
 # "do" is also the Hindi verb "give"; it only counts as 2 right before a unit or "line".
-AMBIGUOUS_NUMBER_WORDS = {"do"}
+AMBIGUOUS_NUMBER_WORDS = {"do", "दो", "saath", "sath", "साथ", "tera", "bara", "che"}
+# "bhej do", "Pan ke saath", Marathi "Dolo che das patte" (che = of): counts only before a unit
+# unless a unit follows
 
 ORDINALS: dict[str, int] = {
     "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8,
@@ -76,13 +92,46 @@ def ordinal(token: str, count: int | None = None) -> int | None:
 
 
 _UNIT_AFTER = re.compile(r"^(?:strips?|patta|patte|pata|boxe?s?|dabba|dabbe|bottles?|botal|sachets?|packet|tubes?|"
-                         r"vials?|tablets?|goli|darjan|dozen|boks|patti|daba|पत्ते|पत्ता|डब्बा|डब्बे|डबा|बोतल|"
-                         r"पट्ट्या|पट्टी|पाकिट|बॉक्स|बाटली|पैकेट|दर्जन)$", re.I)
+                         r"peti|cases?|cartons?|पेटी|"
+                         r"vials?|tablets?|goli|पत्ते|पत्ता|डब्बा|बोतल|पट्ट्या|पाकिट)$", re.I)
+
+
+_ONES = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
+_TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
+_TEENS = {"ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+          "seventeen": 17, "eighteen": 18, "nineteen": 19}
+_O, _T, _N = "|".join(_ONES), "|".join(_TENS), "|".join(_TEENS)
+_ENGLISH_COMPOUND = re.compile(
+    rf"\b(?:(?P<h>a|one|{_O})\s+hundred(?:\s+and)?(?:\s+(?P<ht>{_T})(?:[\s-]+(?P<ho>{_O}))?|\s+(?P<hr>{_O}|{_N}))?"
+    rf"|(?P<t>{_T})[\s-]+(?P<o>{_O}))\b", re.I)
+
+
+_ONES_BEFORE = re.compile(rf"\b(?:{_O})\s+$", re.I)
+
+
+def _english_compound(m: re.Match[str]) -> str:
+    g = {k: (v.lower() if v else None) for k, v in m.groupdict().items()}
+    if g["t"] and _ONES_BEFORE.search(m.string[:m.start()]):
+        return m.group(0)  # "Augmentin six twenty five" is the strength 625, read by the order reader
+    if g["t"]:
+        return str(_TENS[g["t"]] + _ONES.get(g["o"] or "", 0))
+    value = 100 * (1 if g["h"] in ("a", "one") else _ONES.get(g["h"] or "", 1))
+    value += _TENS.get(g["ht"] or "", 0) + _ONES.get(g["ho"] or "", 0)
+    if g["hr"]:
+        value += _ONES.get(g["hr"]) or _TEENS[g["hr"]]
+    return str(value)
+
+
+def english_compounds(text: str) -> str:
+    """"twenty five" -> "25", "a hundred and twenty" -> "120"; "six twenty five" is left for the strength reader."""
+    return _ENGLISH_COMPOUND.sub(_english_compound, text)
 
 
 def words_to_digits(text: str) -> str:
-    """'Dolo 650 das patta, ORS paanch' -> 'Dolo 650 10 patta, ORS 5'. "do" becomes 2 only before a unit word."""
+    """'Dolo 650 das patta, ORS paanch' -> 'Dolo 650 10 patta, ORS 5'. "do" becomes 2 only before a unit word.
+    English compounds are joined first: "twenty five" is 25, "a hundred and twenty" is 120."""
     out: list[str] = []
+    text = english_compounds(text)
     parts = re.split(r"([\wऀ-ॿ]+)", text.translate(DEVANAGARI_DIGITS))
     words = [p for p in parts if re.fullmatch(r"[\wऀ-ॿ]+", p or "")]
     wi = 0
@@ -100,6 +149,20 @@ def words_to_digits(text: str) -> str:
         else:
             out.append(p)
     return "".join(out)
+
+
+# Check before tokenising: dropping a minus or taking just one endpoint changes the order.
+# A brand hyphen ("D-3") and a decimal strength ("Amlong 2.5") are not signed counts.
+UNSAFE_COUNT = re.compile(
+    r"(?<!\w)(?:[-−]|minus\b|negative\b|माइनस)\s*,?\s*\d+"
+    r"|\b\d+(?:[-–−/⁄]|\s+[-–−/⁄]\s+|\s+(?:or|ya|kinva|या|किंवा)\s+,?\s*)\d+\b"
+    r"|\b\d+(?:,\d{3})+\b", re.I)
+
+
+def unclear_count(text: str) -> bool:
+    """Review and clarification only accept whole pack counts. Ask again if a fraction could be misread."""
+    digits = words_to_digits(text)
+    return bool(UNSAFE_COUNT.search(digits) or re.search(r"\d\.\d", digits))
 
 
 # ----------------------------------------------------------------------------- Devanagari to Latin

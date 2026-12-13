@@ -178,4 +178,12 @@ export interface Work {
   startedAt: number;
   approvedBy?: string;
   approvedAt?: string;
+  /** The saved order, once approved: used to download it for billing. */
+  orderId?: string;
+}
+
+/** Zero keeps approval blocked while an invalid quantity is being edited. */
+export function clerkQuantity(text: string): number {
+  const qty = Number(text);
+  return /^\d+$/.test(text) && qty >= 1 && qty <= 10000 ? qty : 0;
 }

@@ -1,7 +1,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { useMemo, useState } from "react";
-import { Circle, MapContainer, Marker, TileLayer, Tooltip, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { useEffect, useMemo, useState } from "react";
+import { Circle, MapContainer, Marker, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { LEVEL_RANK, ratioText } from "../../lib/format";
 import { useRefData } from "../../lib/refdata";
 import type { Cell, Group, Level, Pincode } from "../../types";
@@ -27,55 +27,8 @@ export function pinStates(pincodes: Pincode[], cells: Cell[], group: string): Pi
   });
 }
 
-type Side = "below" | "above" | "right" | "left";
-const LABEL_W = 48;
-const LABEL_H = 14;
-/** Where the label box sits relative to the pin's point, in pixels: [left, top]. */
-const OFFSET: Record<Side, [number, number]> = { below: [-24, 6], above: [-24, -20], right: [8, -7], left: [-56, -7] };
-const SIDES: Side[] = ["below", "above", "right", "left"];
-
-function labelIcon(pin: string, side: Side): L.DivIcon {
-  const [x, y] = OFFSET[side];
-  return L.divIcon({ className: "", html: `<span class="fs-pin-label">${pin}</span>`, iconSize: [LABEL_W, LABEL_H], iconAnchor: [-x, -y] });
-}
-
-/**
- * Pin-code labels that never overlap: the most urgent pins are placed first, each label takes the first side (below,
- * above, right, left) that is clear at the current zoom, and a label with no clear side is left off (the circle's
- * tooltip still names it). Re-placed on every zoom.
- */
-function PinLabels({ states }: { states: PinState[] }) {
-  const map = useMap();
-  const [zoom, setZoom] = useState(() => map.getZoom());
-  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
-
-  const placed = useMemo(() => {
-    const boxes: [number, number, number, number][] = [];
-    const out: { s: PinState; side: Side }[] = [];
-    const ranked = states
-      .filter((s) => s.level !== "normal")
-      .sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || (b.cell?.ratio ?? 0) - (a.cell?.ratio ?? 0));
-    for (const s of ranked) {
-      const p = map.project([s.pin.lat, s.pin.lng], zoom);
-      for (const side of SIDES) {
-        const [dx, dy] = OFFSET[side];
-        const box: [number, number, number, number] = [p.x + dx - 2, p.y + dy - 2, p.x + dx + LABEL_W + 2, p.y + dy + LABEL_H + 2];
-        if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-        boxes.push(box);
-        out.push({ s, side });
-        break;
-      }
-    }
-    return out;
-  }, [states, map, zoom]);
-
-  return (
-    <>
-      {placed.map(({ s, side }) => (
-        <Marker key={`l-${s.pin.pin}-${side}`} position={[s.pin.lat, s.pin.lng]} icon={labelIcon(s.pin.pin, side)} interactive={false} keyboard={false} />
-      ))}
-    </>
-  );
+function labelIcon(pin: string): L.DivIcon {
+  return L.divIcon({ className: "", html: `<span class="fs-pin-label">${pin}</span>`, iconSize: [48, 14], iconAnchor: [24, -6] });
 }
 
 interface Props {
@@ -88,6 +41,18 @@ interface Props {
   onSelectPin: (pin: string) => void;
   onGroupChange: (group: string) => void;
   className?: string;
+}
+
+/** Leaflet only re-measures on a window resize. The map's box also changes when the page layout does, so watch the box itself. */
+function TrackSize() {
+  const map = useMap();
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
 }
 
 function Legend() {
@@ -106,17 +71,16 @@ function Legend() {
     </svg>
   );
   return (
-    // Phone: one slim row in the corner. Wider screens: the full key with its note.
-    <div className="absolute bottom-2 left-2 z-[1000] max-w-[14rem] rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text shadow-2 sm:bottom-3 sm:left-3 sm:p-3">
-      <p className="label-xs m-0 mb-1 hidden sm:block">Level</p>
-      <ul className="m-0 flex list-none gap-2 p-0 sm:block sm:space-y-1">
+    <div className="absolute bottom-3 left-3 z-[1000] max-w-[14rem] rounded-lg border border-border bg-surface p-3 text-sm text-text shadow-2">
+      <p className="label-xs m-0 mb-1">Level</p>
+      <ul className="m-0 list-none space-y-1 p-0">
         {(["normal", "watch", "alert"] as Level[]).map((l) => (
-          <li key={l} className="flex items-center gap-1 sm:gap-2">
+          <li key={l} className="flex items-center gap-2">
             {swatch(l)} {levelWord(l)}
           </li>
         ))}
       </ul>
-      <p className="m-0 mt-2 hidden text-xs text-muted sm:block">Circle size = how far above normal. Simulated history for demo.</p>
+      <p className="m-0 mt-2 text-xs text-muted">Circle size = how far above normal. Simulated history for demo.</p>
     </div>
   );
 }
@@ -129,17 +93,18 @@ export default function AlertMap({ pincodes, cells, group, groups, selectedPin, 
 
   const states = useMemo(() => pinStates(pincodes, cells, group), [pincodes, cells, group]);
   const bounds = useMemo(() => pincodes.map((p): [number, number] => [p.lat, p.lng]), [pincodes]);
+  const icons = useMemo(() => new Map(pincodes.map((p) => [p.pin, labelIcon(p.pin)])), [pincodes]);
 
   const describe = (s: PinState): string =>
     s.cell
-      ? `${s.pin.area} ${s.pin.pin}: ${groupLabel(s.cell.group)} ${ratioText(s.cell.ratio)} normal, ${levelWord(s.level)}`
+      ? `${s.pin.area} ${s.pin.pin}: ${groupLabel(s.cell.group)} ${ratioText(s.cell.ratio)} normal over the last 3 days, ${levelWord(s.level)}`
       : `${s.pin.area} ${s.pin.pin}: Normal`;
 
   return (
     <div
       role="application"
       aria-label="Map of illness signals by pin code. The same information is in the alert list next to it."
-      className={`relative overflow-hidden rounded-lg border border-border ${className ?? ""}`}
+      className={`relative isolate overflow-hidden rounded-lg border border-border ${className ?? ""}`}
     >
       <div className="absolute right-3 top-3 z-[1000] rounded-lg border border-border bg-surface p-2 shadow-2">
         <label className="flex items-center gap-2 text-sm font-medium text-text">
@@ -156,9 +121,8 @@ export default function AlertMap({ pincodes, cells, group, groups, selectedPin, 
       </div>
 
       {bounds.length > 0 && (
-        <MapContainer bounds={bounds} boundsOptions={{ padding: [32, 32] }} scrollWheelZoom zoomControl={false} className="h-full w-full" style={{ minHeight: 280 }}>
-          {/* Bottom right, so the zoom buttons never sit on the group picker at the top. */}
-          <ZoomControl position="bottomright" />
+        <MapContainer bounds={bounds} boundsOptions={{ padding: [32, 32] }} scrollWheelZoom className="h-full w-full" style={{ minHeight: 280 }}>
+          <TrackSize />
           <TileLayer
             attribution="&copy; OpenStreetMap contributors"
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -189,12 +153,14 @@ export default function AlertMap({ pincodes, cells, group, groups, selectedPin, 
                 </Circle>
               );
             })}
-          <PinLabels states={states} />
+          {states
+              .filter((s) => s.level !== "normal")
+              .map((s) => <Marker key={`l-${s.pin.pin}`} position={[s.pin.lat, s.pin.lng]} icon={icons.get(s.pin.pin)!} interactive={false} keyboard={false} />)}
         </MapContainer>
       )}
 
       {tilesFailed && (
-        <p role="status" className="absolute left-3 top-3 z-[1000] m-0 max-w-[12rem] rounded-md border border-border bg-surface px-3 py-2 text-xs text-muted shadow-1">
+        <p role="status" className="absolute bottom-3 right-3 z-[1000] m-0 max-w-[16rem] rounded-md border border-border bg-surface px-3 py-2 text-xs text-muted shadow-1">
           The street map didn&apos;t load, so pin codes show on a blank ground. The list has everything.
         </p>
       )}

@@ -13,6 +13,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from .catalogue import Catalogue
+from .counter_api import check_size
 from .errors import BadRequest
 from .rx_counter import RxLine, gate, named_medicines, prepare
 from .rx_templates import FOOD_WORDS, PHRASES, SLOT_WORDS, PatientLang, num, render_card
@@ -154,4 +155,5 @@ def ask(body: AskRequest, catalogue: Catalogue) -> AskResponse:
 def ask_route(body: AskRequest, request: Request) -> AskResponse:
     if not body.lines:
         raise BadRequest("Add your prescription first.", code="empty")
+    check_size(body.lines)
     return ask(body, request.app.state.ctx.catalogue)

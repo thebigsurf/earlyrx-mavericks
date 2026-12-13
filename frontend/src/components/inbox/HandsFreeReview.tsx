@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { isActive, lineFromCatalogue, needsCheck, type EditableLine } from "../../lib/order";
 import { readBackText, yesNo } from "../../lib/speech";
@@ -24,7 +24,7 @@ const asLang = (x: string): Lang => (x === "mr" || x === "en" ? x : "hi");
 
 const PENDING_REPLY: Record<Lang, (n: number) => string> = {
   hi: (n) => `Pehle ${n} line check kijiye, phir approve hoga.`,
-  mr: (n) => `आधी ${n} ओळी तपासा, मग मंजूर होईल.`,
+  mr: (n) => `आधी ${n} ${n === 1 ? "ओळ" : "ओळी"} तपासा, मग मंजूर होईल.`,
   en: (n) => `${n} line${n === 1 ? "" : "s"} still need checking before I can approve.`,
 };
 const APPROVING_REPLY: Record<Lang, string> = {
@@ -52,20 +52,32 @@ const NOTHING_TO_UNDO: Record<Lang, string> = {
  * Hands-free review: the clerk speaks edits instead of clicking. Each command changes one line, is shown on screen
  * and read back, and can be undone by voice. Approval by voice only happens when every line is already checked.
  */
+/** The review desk's words for the mic's states: it changes lines and approves, it does not "send". */
+const REVIEW_LABELS = {
+  thinking: { en: "Making the change", hi: "बदल रहे हैं" },
+  confirm: { en: "Say haan to approve", hi: "हाँ बोलिए, तो मंज़ूर होगा" },
+};
+
 export function HandsFreeReview({ lines, catalogue, defaultLang, pending, canApprove, blockReason, onUpdateLine, onAddLine, onApprove }: Props) {
   const [lang, setLang] = useState<Lang>(asLang(defaultLang));
   const history = useRef<Undo[]>([]);
-  const latest = useRef(lines);
-  latest.current = lines;
+  const latest = useRef<EditableLine[] | null>(lines);
+  useEffect(() => {
+    latest.current = lines;
+    return () => { latest.current = null; };
+  }, [lines]);
   /** "Approve kar doon?" was asked; the next utterance answers it. */
-  const awaitingApprove = useRef(false);
+  const awaitingApprove = useRef<EditableLine[] | null>(null);
 
   const handle = useCallback(
     async (text: string): Promise<VoiceTurn> => {
-      if (awaitingApprove.current) {
-        awaitingApprove.current = false;
+      const changed = { heard: text, reply: "The order changed. Review the current lines and try again.", replyLang: "en", ok: false };
+      const asked = awaitingApprove.current;
+      if (asked) {
+        awaitingApprove.current = null;
         const yn = yesNo(text);
         if (yn === "yes") {
+          if (asked !== lines || latest.current !== lines) return changed;
           if (!canApprove) return { heard: text, reply: blockReason || "Not ready to approve yet.", replyLang: "en", ok: false };
           onApprove();
           return { heard: text, reply: APPROVING_REPLY[lang], replyLang: lang, ok: true };
@@ -73,13 +85,16 @@ export function HandsFreeReview({ lines, catalogue, defaultLang, pending, canApp
         if (yn === "no") return { heard: text, reply: NOT_APPROVED[lang], replyLang: lang, ok: true };
         // Anything else is a new command; approval waits to be asked again.
       }
-      const active = latest.current.filter(isActive);
+      const active = lines.filter(isActive);
       const cmd = await api.voiceCommand({
         text,
         lang,
         lines: active.map((l, i) => ({ index: i + 1, raw_text: l.line.raw_text, brand: l.line.brand, sku_id: l.line.sku_id, qty: l.line.qty })),
       });
+      // A manual edit, re-read or switch to another message supersedes an outstanding voice command.
+      if (latest.current !== lines) return changed;
       const target = cmd.line ? active[cmd.line - 1] : undefined;
+      if (cmd.line != null && !target) return { heard: text, reply: "That line is missing. Check the line number.", replyLang: "en", ok: false };
       const ok = (reply = cmd.reply): VoiceTurn => ({ heard: cmd.heard || text, reply, replyLang: cmd.reply_lang, ok: true });
       const product = cmd.sku_id ? catalogue.find((c) => c.sku_id === cmd.sku_id) : undefined;
 
@@ -130,14 +145,14 @@ export function HandsFreeReview({ lines, catalogue, defaultLang, pending, canApp
           if (pending > 0) return ok(PENDING_REPLY[lang](pending));
           if (!canApprove) return { heard: cmd.heard || text, reply: blockReason || "Not ready to approve yet.", replyLang: "en", ok: false };
           // Approving sends the order on, so it waits for a spoken yes.
-          awaitingApprove.current = true;
+          awaitingApprove.current = lines;
           return { ...ok(), listenNext: true };
         default:
           break;
       }
       return { heard: cmd.heard || text, reply: cmd.reply, replyLang: cmd.reply_lang, ok: false };
     },
-    [blockReason, canApprove, catalogue, lang, onAddLine, onApprove, onUpdateLine, pending],
+    [blockReason, canApprove, catalogue, lang, lines, onAddLine, onApprove, onUpdateLine, pending],
   );
 
   return (
@@ -151,6 +166,7 @@ export function HandsFreeReview({ lines, catalogue, defaultLang, pending, canApp
       onLangChange={setLang}
       onUtterance={handle}
       compact
+      labels={REVIEW_LABELS}
     />
   );
 }

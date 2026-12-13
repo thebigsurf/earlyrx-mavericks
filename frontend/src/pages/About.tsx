@@ -68,7 +68,7 @@ function FlowDiagram() {
 }
 
 const STEPS = [
-  { title: "Chemists speak the order instead of writing it.", body: "Today it is a handwritten list sent as a WhatsApp photo, then calls to add items. EarlyRx takes the spoken order, and still accepts the photo." },
+  { title: "Chemists send orders as they always do.", body: "A voice note or a photo of a handwritten list, on WhatsApp." },
   { title: "EarlyRx reads them. A clerk checks and approves.", body: "Every uncertain line is shown. Nothing is silently changed." },
   { title: "Rising groups trigger a visit list. ASHAs confirm on the ground.", body: "And every report teaches the system." },
 ];
@@ -76,7 +76,7 @@ const STEPS = [
 const TRUST: Array<[LucideIcon, string]> = [
   [ClipboardCheck, "Every approval is logged"],
   [BadgeCheck, "Nothing is corrected silently"],
-  [EyeOff, "No patient names stored"],
+  [EyeOff, "Names stay in the shop"],
   [FlaskConical, "Simulated data"],
 ];
 
@@ -132,8 +132,12 @@ export function About() {
       <section aria-labelledby="what-h" className="space-y-3">
         <h2 id="what-h" className="text-h2">What EarlyRx does</h2>
         <p>
-          Chemists today send their distributor a WhatsApp photo of a handwritten list, then call to add items or ask where it is. With EarlyRx they speak the order in Hindi, Marathi or Hinglish (a photo still works). EarlyRx reads it
+          Chemists send their distributor orders on WhatsApp, as voice notes in Hindi or Marathi and as photos of handwritten lists. EarlyRx reads them
           and prepares a bill-ready order. A clerk checks every line the AI is unsure about and approves.
+        </p>
+        <p className="text-muted">
+          In this demo you speak or type in the browser. WhatsApp intake is not built yet, and without a Gemini key the orders are read by
+          EarlyRx&apos;s own rule-based reader.
         </p>
         <p>
           Because every order passes through, EarlyRx also sees which medicine groups are rising in each pin code compared with normal. The distributor
@@ -199,7 +203,10 @@ export function About() {
       <section aria-labelledby="rules-h" className="space-y-3">
         <h2 id="rules-h" className="text-h2">Data rules</h2>
         <ul className="list-disc space-y-1 pl-6">
-          <li>No patient names are stored.</li>
+          <li>
+            Patient and customer names go only into the shop&apos;s own refill list and udhaar book, as the chemist says them. They never go to the
+            distributor, the audit log or the outbreak signal.
+          </li>
           <li>Orders store the chemist, pin code, items and time only.</li>
           <li>ASHA reports store counts, not names.</li>
           <li>Voice notes and photos are processed in memory and not kept beyond the request. Demo samples are the exception.</li>
@@ -213,7 +220,7 @@ export function About() {
         <p>
           The 90 days of order history, the chemists, the ASHA workers and the localities are simulated for this demo. The seeded events (a
           water-borne rise, a fever rise, a bad-air bump and one bulk-buying shop that must not raise an alert) are made up to show how the system reasons.
-          No real patients or people appear anywhere.
+          No real patients or people appear anywhere in this data.
         </p>
         <p lang="hi" className="m-0 text-sm">यह डेमो डेटा है, असली नहीं।</p>
       </section>
@@ -230,7 +237,7 @@ export function About() {
       </section>
 
       <section aria-labelledby="google-h" className="space-y-3">
-        <h2 id="google-h" className="text-h2">AI and services used</h2>
+        <h2 id="google-h" className="text-h2">Google technology used</h2>
         {health.loading && !h ? (
           <Skeleton className="h-40 w-full" />
         ) : health.error ? (
@@ -246,10 +253,10 @@ export function About() {
                 </tr>
               </thead>
               <tbody>
-                <Row job="Reading voice notes and photos" what={h?.model_fast ?? "unknown"} why="Fast multimodal model. Returns structured JSON, with a fallback chain if a model is busy." />
-                <Row job="Explaining a rise and drafting actions" what={h?.model_reason ?? "unknown"} why="Reasoning model with Google Search grounding. Sources come from the search metadata, not from the model's own words." />
-                <Row job="Structuring ASHA voice reports" what={h?.model_fast ?? "unknown"} why="Same multimodal model turns speech in her language into counts." />
-                <Row job="Hosting" what="Any Docker host (live demo on Render)" why="One container serves the app and the API." />
+                <Row job="Reading voice notes and photos" what={h?.offline ? "Rule-based reader (no Gemini key)" : (h?.model_fast ?? "unknown")} why="Fast multimodal model. Returns structured JSON, with a fallback chain if a model is busy." />
+                <Row job="Explaining a rise and drafting actions" what={h?.offline ? "Written from order data (no AI)" : (h?.model_reason ?? "unknown")} why="Reasoning model with Google Search grounding. Sources come from the search metadata, not from the model's own words." />
+                <Row job="Structuring ASHA voice reports" what={h?.offline ? "Rule-based reader (no Gemini key)" : (h?.model_fast ?? "unknown")} why="Same multimodal model turns speech in her language into counts." />
+                <Row job="Hosting" what="Built for Cloud Run, asia-south1" why="One container serves the app and the API close to users in India." />
                 <Row job="Storage" what={h?.storage ?? "local"} why="Local by default so the demo runs anywhere. Firestore is optional." />
                 <Row job="Signal baseline" what={h?.signal_backend ?? "local"} why="Local by default. BigQuery is an optional path for larger histories." />
               </tbody>
@@ -258,7 +265,8 @@ export function About() {
         )}
         {h?.offline && (
           <p className="panel-warn text-sm">
-            This server is in <strong>demo mode</strong>: parsing results are pre-recorded, not live Gemini calls.
+            This server is in <strong>demo mode</strong>: no Gemini calls are made. Orders and ASHA reports are read by the rule-based
+            reader, and alert explanations are written from the order data alone.
           </p>
         )}
         {t && (
@@ -281,7 +289,7 @@ export function About() {
       <AiUsagePanel />
 
       <footer className="border-t border-border pt-6 text-sm text-muted">
-        <p className="m-0">Built by Team Mavericks for the Scaler x Wispr Flow &ldquo;India Runs on Voice&rdquo; hackathon, 2026</p>
+        <p className="m-0">Built for the Scaler x Wispr Flow "India Runs on Voice" hackathon. Team Mavericks.</p>
       </footer>
     </div>
   );

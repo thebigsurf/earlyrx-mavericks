@@ -13,8 +13,8 @@ export function dueLabel(p: Pick<RefillPatient, "status" | "due_on" | "days_to_d
       return { en: `Ran out ${dayMonth(p.due_on)}, ${days(-d)} ago`, hi: `${-d} दिन से नहीं आए`, tone: "alert" };
     case "due":
       if (d < 0) return { en: `Ran out ${days(-d)} ago`, hi: "दवा ख़त्म", tone: "alert" };
-      if (d === 0) return { en: "Runs out today", hi: "आज ख़त्म", tone: "alert" };
-      return { en: d === 1 ? "Runs out tomorrow" : `Runs out in ${days(d)}`, hi: d === 1 ? "कल ख़त्म" : `${d} दिन में ख़त्म`, tone: "watch" };
+      if (d === 0) return { en: "Runs out today", hi: "आज ख़त्म होगी", tone: "alert" };
+      return { en: d === 1 ? "Runs out tomorrow" : `Runs out in ${days(d)}`, hi: d === 1 ? "कल ख़त्म होगी" : `${d} दिन में ख़त्म`, tone: "watch" };
     case "soon":
       return { en: `Runs out ${dayMonth(p.due_on)}`, hi: `${d} दिन में`, tone: "watch" };
     case "stopped":

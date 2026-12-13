@@ -58,8 +58,14 @@ def test_every_jan_aushadhi_row_joins_one_catalogue_salt(real_catalogue: Catalog
         rows = list(csv.DictReader(fh))
     assert len({r["drug_code"] for r in rows}) == len(rows) >= 40
     salts = {sku_salt(s) for s in real_catalogue.skus.values()}
+    keys = {row.drug_code: k for k, row in load_jan_aushadhi(REAL / "jan_aushadhi.csv").items()}
+    # Prolonged-release metformin + glimepiride: no catalogue brand is marked as modified-release, so it stays
+    # unjoined rather than matched to a plain tablet.
+    unjoined = {"34"}
     for r in rows:
-        assert salt_key(r["molecule"], r["strength"], r["form"]) in salts, r["generic_name"]
+        if r["drug_code"] in unjoined:
+            continue
+        assert keys.get(r["drug_code"], salt_key(r["molecule"], r["strength"], r["form"])) in salts, r["generic_name"]
         assert 0 < float(r["mrp_rs"]) < 200 and r["match"] in {"exact", "near"}
     sources = json.loads((REAL.parent / "sources.json").read_text())["files"]
     assert sources["real/jan_aushadhi.csv"]["kind"] == "real"

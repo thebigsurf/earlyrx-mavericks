@@ -7,8 +7,7 @@ if [ ! -f frontend/dist/index.html ]; then
   echo "Building frontend..."
   (cd frontend && npm ci --no-audit --no-fund && npm run build)
 fi
-PY="${PYTHON:-$(command -v python3 || command -v python)}"
-"$PY" -m pip install -q -r backend/requirements.txt
+python -m pip install -q -r backend/requirements.txt
 cd backend
 echo "EarlyRx on http://localhost:${PORT:-8000}"
-exec "$PY" -m uvicorn app.main:app --host 127.0.0.1 --port "${PORT:-8000}"
+exec python -m uvicorn app.main:app --host 127.0.0.1 --port "${PORT:-8000}"

@@ -11,6 +11,3 @@ services:
     envVars:
       - key: GEMINI_API_KEY
         sync: false
-      # Render's proxy sets X-Forwarded-For; the per-client rate limit reads it only when this is on.
-      - key: TRUSTED_PROXY
-        value: "1"

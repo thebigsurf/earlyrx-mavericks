@@ -1,6 +1,5 @@
 import { CheckCircle2, Info, List, ListOrdered, Map as MapIcon, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "../api";
 import { AlertCard } from "../components/officer/AlertCard";
 import AlertMap from "../components/officer/AlertMap";
@@ -9,7 +8,6 @@ import { EmptyState, ErrorPanel, Skeleton } from "../components/ui/States";
 import { cx, fmtDate, LEVEL_RANK } from "../lib/format";
 import { toApiError, useAsync, useDocumentTitle, useMediaQuery, usePolling } from "../lib/hooks";
 import { useRefData } from "../lib/refdata";
-import { useAuth } from "../lib/AuthContext";
 import type { Alert, AlertStatus, AshaVisit } from "../types";
 
 const HINT_KEY = "earlyrx.confirmHintDismissed";
@@ -22,9 +20,10 @@ function hintDismissed(): boolean {
   }
 }
 
-type StatusFilter = AlertStatus | "all";
+type StatusFilter = AlertStatus | "all" | "active";
 
 const FILTERS: Array<[StatusFilter, string]> = [
+  ["active", "Needs action"],
   ["open", "Open"],
   ["confirmed", "Confirmed"],
   ["dismissed", "Dismissed"],
@@ -57,9 +56,9 @@ function VisitNext() {
   }
 
   return (
-    <section aria-labelledby="visit-next-h" className="card space-y-3">
+    <section aria-labelledby="visit-next-h" className="card shrink-0 space-y-2 md:py-4">
       <h2 id="visit-next-h" className="flex items-center gap-2 text-h3">
-        <ListOrdered size={18} aria-hidden="true" /> Visit next <span lang="hi" className="font-normal text-muted">/ अगला दौरा</span>
+        <ListOrdered size={18} aria-hidden="true" /> Visit next <span lang="hi" className="font-normal text-muted">/ अगली जगह</span>
       </h2>
       {visits.loading && !visits.data ? (
         <Skeleton className="h-16 w-full" />
@@ -68,7 +67,7 @@ function VisitNext() {
       ) : (visits.data ?? []).length === 0 ? (
         <p className="m-0 text-sm text-muted">No visit list yet. Open an alert and approve one.</p>
       ) : (
-        <ol className="m-0 list-none space-y-2 p-0">
+        <ol tabIndex={0} aria-labelledby="visit-next-h" className="m-0 max-h-44 list-none space-y-2 overflow-y-auto p-0 pr-1">
           {(visits.data ?? []).slice(0, 8).map((v, i) => (
             <li key={v.locality_id} className="flex items-start gap-3 text-sm">
               <span className="mono flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accentSoft text-accentText" aria-hidden="true">
@@ -93,12 +92,11 @@ function VisitNext() {
 export function Officer() {
   useDocumentTitle("Map and alerts");
   const { pincodes, groups, chemists } = useRefData();
-  const { user } = useAuth();
   const signal = useAsync((s) => api.signal(30, s), []);
   const alerts = useAsync((s) => api.alerts(s), []);
   const lg = useMediaQuery("(min-width: 1024px)");
   const [view, setView] = useState<"list" | "map">("list");
-  const [filter, setFilter] = useState<StatusFilter>("open");
+  const [filter, setFilter] = useState<StatusFilter>("active");
   const [group, setGroup] = useState("all");
   const [selectedPin, setSelectedPin] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -126,9 +124,18 @@ export function Officer() {
   const shown = useMemo<Alert[]>(() => {
     const all = alerts.data ?? [];
     return all
-      .filter((a) => filter === "all" || a.status === filter)
-      .sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || b.confidence - a.confidence);
+      .filter((a) => filter === "all" || (filter === "active" ? a.status !== "dismissed" : a.status === filter))
+      // A confirmed alert is the one to act on first, so it leads rather than leaving the list.
+      .sort(
+        (a, b) =>
+          Number(b.status === "confirmed") - Number(a.status === "confirmed") ||
+          LEVEL_RANK[b.level] - LEVEL_RANK[a.level] ||
+          b.confidence - a.confidence,
+      );
   }, [alerts.data, filter]);
+
+  // One scale for every card's ratio bar, so a 6x alert draws longer than a 3x one.
+  const ratioMax = Math.max(3, ...shown.map((a) => Math.ceil(a.ratio)));
 
   const selectedAlertId = useMemo(() => {
     if (hovered) return hovered;
@@ -161,43 +168,44 @@ export function Officer() {
       /* the hint just comes back next visit */
     }
   };
-  const canAsha = Boolean(user?.workspaces.includes("asha"));
   const showMap = lg || view === "map";
   const showList = lg || view === "list";
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-4 px-4 py-4 md:px-6 xl:px-8">
+    <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-4 md:px-6 lg:h-[calc(100dvh-var(--shell-h))] lg:min-h-[600px] xl:px-8">
       <h1 className="sr-only">Map and alerts</h1>
       {showHint && (
         <p role="note" className="m-0 flex items-start gap-2 rounded-lg border border-border bg-sunken px-3 py-1 text-sm">
           <Info size={16} aria-hidden="true" className="mt-3 shrink-0 text-muted" />
-          <span className="flex-1 py-2">
-            Two ASHA voice reports from different ASHAs confirm an alert.{" "}
-            {canAsha ? (
-              <Link to="/asha" className="font-semibold text-accentText underline-offset-2 hover:underline">
-                Give one as Sunita
-              </Link>
-            ) : (
-              "Sign in as Sunita (ASHA) to give one"
-            )}
-            .
-          </span>
+          <span className="flex-1 py-2">Two ASHA voice reports from different ASHAs confirm an alert. Try it as sunita@asha.demo.</span>
           <button type="button" onClick={dismissHint} aria-label="Dismiss this hint" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-surface">
             <X size={16} aria-hidden="true" />
           </button>
         </p>
       )}
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div>
-          <h2 className="m-0 text-h1">Illness signals from chemist orders</h2>
+          <h2 className="m-0 text-h2">Illness signals from chemist orders</h2>
+          <p className="m-0 text-sm text-muted">Demo data frozen at {signal.data ? fmtDate(signal.data.as_of) : "…"}</p>
         </div>
-        <p className="m-0 text-sm text-muted">
-          <span className="mono text-text">{chemists.length}</span> chemists reporting · data as of {signal.data ? fmtDate(signal.data.as_of) : "…"}
-        </p>
+        <dl className="m-0 flex flex-wrap gap-2 text-sm">
+          {(
+            [
+              [alerts.data ? String(openCount) : "…", "open", openCount > 0 ? "text-alert" : "text-text"],
+              [alerts.data ? String(confirmedCount) : "…", "confirmed by ASHAs", "text-text"],
+              [String(chemists.length), "chemists on the map", "text-text"],
+            ] as const
+          ).map(([n, label, tone]) => (
+            <div key={label} className="flex items-baseline gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5">
+              <dd className={cx("mono m-0 text-h3 leading-none", tone)}>{n}</dd>
+              <dt className="text-muted">{label}</dt>
+            </div>
+          ))}
+        </dl>
       </header>
 
       {!lg && (
-        <div role="radiogroup" aria-label="Show list or map" className="inline-flex rounded-lg bg-sunken p-1">
+        <div role="radiogroup" aria-label="Show list or map" className="inline-flex self-start rounded-lg bg-sunken p-1">
           {([["list", "List", List], ["map", "Map", MapIcon]] as const).map(([id, label, Icon]) => (
             <button
               key={id}
@@ -205,7 +213,7 @@ export function Officer() {
               role="radio"
               aria-checked={view === id}
               onClick={() => setView(id)}
-              className={cx("inline-flex min-h-11 items-center gap-1.5 rounded-md px-4 text-sm font-medium", view === id ? "bg-surface font-semibold text-accentText shadow-1 ring-1 ring-border" : "text-muted hover:text-text")}
+              className={cx("inline-flex min-h-11 items-center gap-1.5 rounded-md px-4 text-sm font-medium", view === id ? "bg-surface shadow-1" : "text-muted")}
             >
               <Icon size={16} aria-hidden="true" /> {label}
             </button>
@@ -213,9 +221,9 @@ export function Officer() {
         </div>
       )}
 
-      <div className="grid gap-4 xl:h-[calc(100dvh-var(--shell-h)-170px)] xl:min-h-[520px] xl:grid-cols-[3fr_2fr]">
+      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]">
         {showMap && (
-          <div className="h-[45dvh] min-h-[320px] xl:h-full">
+          <div className="h-[45dvh] min-h-[320px] lg:h-full lg:min-h-0">
             {pincodes.length === 0 && signal.loading ? (
               <Skeleton className="h-full w-full" />
             ) : (
@@ -235,17 +243,14 @@ export function Officer() {
         )}
 
         {showList && (
-          <div className="space-y-4 xl:h-full xl:overflow-y-auto xl:pr-1">
+          <div className="flex min-h-0 flex-col gap-3 lg:h-full">
             <VisitNext />
-            <section aria-labelledby="alerts-h" className="space-y-3">
+            <section aria-labelledby="alerts-h" className="flex min-h-0 flex-1 flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="alerts-h" className="text-h3">
                   Alerts <span lang="hi" className="font-normal text-muted">/ चेतावनियाँ</span>{" "}
                   <span className="mono text-sm text-muted">({shown.length})</span>
                 </h2>
-                <p className="m-0 w-full text-sm text-muted sm:order-last">
-                  <span className="mono text-text">{openCount}</span> open · <span className="mono text-text">{confirmedCount}</span> confirmed by ASHAs
-                </p>
                 <div role="radiogroup" aria-label="Filter alerts" className="flex flex-wrap gap-1.5">
                   {FILTERS.map(([id, label]) => (
                     <button
@@ -255,7 +260,7 @@ export function Officer() {
                       aria-checked={filter === id}
                       onClick={() => setFilter(id)}
                       className={cx(
-                        "min-h-11 rounded-full px-3 text-sm font-medium",
+                        "min-h-11 rounded-full px-3 text-sm font-medium lg:min-h-9 lg:px-2.5",
                         filter === id ? "bg-accent text-accentFg" : "border border-borderStrong bg-surface hover:bg-sunken",
                       )}
                     >
@@ -266,9 +271,9 @@ export function Officer() {
               </div>
 
               {alerts.loading && !alerts.data ? (
-                <div aria-busy="true" className="space-y-3">
+                <div aria-busy="true" className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
                   {[0, 1, 2].map((i) => (
-                    <Skeleton key={i} className="h-40 w-full" />
+                    <Skeleton key={i} className="h-32 w-full" />
                   ))}
                 </div>
               ) : alerts.error && !alerts.data ? (
@@ -276,11 +281,11 @@ export function Officer() {
               ) : shown.length === 0 ? (
                 <EmptyState
                   icon={CheckCircle2}
-                  title={filter === "open" ? "No alerts" : "Nothing in this filter"}
-                  body={filter === "open" ? "All areas look normal today." : "Try another filter."}
+                  title={filter === "open" || filter === "active" ? "No alerts" : "Nothing in this filter"}
+                  body={filter === "open" || filter === "active" ? "All areas look normal today." : "Try another filter."}
                 />
               ) : (
-                <ul className="m-0 list-none space-y-3 p-0">
+                <ul className="m-0 list-none space-y-2 p-0 lg:min-h-60 lg:flex-1 lg:overflow-y-auto lg:p-1">
                   {shown.map((a) => (
                     <AlertCard
                       key={a.alert_id}
@@ -291,6 +296,7 @@ export function Officer() {
                       alert={a}
                       selected={selectedAlertId === a.alert_id}
                       asOf={signal.data?.as_of}
+                      ratioMax={ratioMax}
                       onHover={(id) => {
                         setHovered(id);
                         if (id) setSelectedPin(null);

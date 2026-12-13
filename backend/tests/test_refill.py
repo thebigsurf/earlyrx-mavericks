@@ -58,7 +58,7 @@ def test_reminders_speak_the_patients_language_and_never_tell_them_to_stop() -> 
     assert hi.startswith("Namaste Sharma ji") and "Doctor ne dawai badli" in hi and "10 Nov ko" in hi
     en = rf.reminder(rf.Patient("x", "Mr Rao", "SKU0123", 1, 30, TODAY - timedelta(days=28), "en"), "Glycomet 500",
                      "strip", "Test Medical", "due", TODAY + timedelta(days=2), TODAY)
-    assert en == "Hello Mr Rao, your Glycomet 500 (1 strip) runs out on 22 Nov. It's kept aside for you at Test Medical."
+    assert en == "Hello Mr Rao, your Glycomet 500 (1 strip) runs out on 22 Nov. You can pick it up at Test Medical."
     mr = rf.reminder(rf.Patient("y", "Patil kaka", "SKU0123", 2, 30, TODAY, "mr"), "Glycomet 500", "strip", "T",
                      "ok", TODAY + timedelta(days=30), TODAY)
     assert mr.startswith("Namaskar Patil kaka") and "(2 patta)" in mr

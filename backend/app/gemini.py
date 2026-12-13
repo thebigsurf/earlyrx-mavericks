@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 from .config import Settings
 from .errors import BadRequest, UpstreamError
@@ -68,6 +68,9 @@ class GeminiResult:
         return parse_json_text(self.text)
 
 
+_CACHE_RESULT = TypeAdapter(GeminiResult)
+
+
 def parse_json_text(text: str) -> dict[str, Any]:
     """Parse model JSON, tolerating a Markdown code fence around it."""
     cleaned = text.strip()
@@ -109,16 +112,15 @@ class SampleIndex:
                             self._by_hash[hashlib.sha256(media.read_bytes()).hexdigest()] = expected
             self._built = True
 
-    def lookup(self, filename: str | None = None, data: bytes | None = None, *,
-               stem_prefix: str = "") -> dict[str, Any] | None:
+    def lookup(self, filename: str | None = None, data: bytes | None = None) -> dict[str, Any] | None:
         """Return the expected JSON for a sample, or None if it is not a known sample."""
         self._build()
         path: Path | None = None
         if data is not None:
             path = self._by_hash.get(hashlib.sha256(data).hexdigest())
-        if path is None and filename:
+        elif filename:  # An unrelated upload may have the same filename as a sample.
             path = self._by_stem.get(Path(filename).stem.lower())
-        if path is None or not path.stem.lower().startswith(stem_prefix):
+        if path is None:
             return None
         return json.loads(path.read_text(encoding="utf-8"))
 
@@ -213,11 +215,17 @@ class GeminiClient:
     def _cache_path(self, key: str) -> Path:
         return self.settings.cache_dir / f"{key}.json"
 
-    def _cache_read(self, key: str) -> dict[str, Any] | None:
+    def _cache_read(self, key: str, schema: type[BaseModel] | None) -> GeminiResult | None:
         path = self._cache_path(key)
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            hit = _CACHE_RESULT.validate_json(path.read_bytes())
+            if not hit.text.strip():
+                return None
+            if schema is not None:
+                schema.model_validate(hit.json())
+            hit.cached = True
+            return hit
+        except (OSError, ValueError, UpstreamError):
             return None
 
     def _cache_write(self, key: str, payload: dict[str, Any]) -> None:
@@ -230,6 +238,12 @@ class GeminiClient:
             log.warning("could not write Gemini cache entry")
 
     # ------------------------------------------------------------------ calls
+
+    def _check_budget(self, job: str, model: str) -> None:
+        if self.ledger.over_budget():
+            self.ledger.record(job=job, model=model, requested_model=model, error_code="budget")
+            raise BudgetExceeded("The daily AI budget is used up, so no new Gemini call was made. Showing the "
+                                 "labelled saved result instead.")
 
     def generate_structured(
         self,
@@ -289,34 +303,25 @@ class GeminiClient:
     ) -> GeminiResult:
         if self.offline:
             raise UpstreamError("Gemini is in offline demo mode: no live call was made.")
-        if search and time.monotonic() < self._search_blocked_until:
-            raise UpstreamError("Google Search grounding is over its quota right now; skipped.")
         mode = ("search" if search else "json") + (f"-{thinking}" if thinking else "")
         schema_name = schema.__name__ if schema else ""
-        key = self.cache_key(models[0], mode, prompt, system, schema_name, media)
+        key = None
         if use_cache and not self.settings.bypass_cache:
-            hit = self._cache_read(key)
+            key = self.cache_key(models[0], mode, prompt, system, schema_name, media)
+            hit = self._cache_read(key, schema)
             if hit:
                 self._record(cache_hit=True)
-                self.ledger.record(job=job, model=hit["model"], requested_model=models[0], disk_cache_hit=True,
-                                   latency_ms=0, grounded=search, sources=len(hit.get("sources", [])))
-                return GeminiResult(
-                    text=hit["text"],
-                    model=hit["model"],
-                    latency_ms=int(hit["latency_ms"]),
-                    cached=True,
-                    sources=hit.get("sources", []),
-                    search_queries=hit.get("search_queries", []),
-                )
+                self.ledger.record(job=job, model=hit.model, requested_model=models[0], disk_cache_hit=True,
+                                   latency_ms=0, grounded=search, sources=len(hit.sources))
+                return hit
 
-        if self.ledger.over_budget():
-            self.ledger.record(job=job, model=models[0], requested_model=models[0], error_code="budget")
-            raise BudgetExceeded("The daily AI budget is used up, so no new Gemini call was made. Showing the "
-                                 "labelled saved result instead.")
+        if search and time.monotonic() < self._search_blocked_until:
+            raise UpstreamError("Google Search grounding is over its quota right now; skipped.")
+        self._check_budget(job, models[0])
         failures: list[str] = []
         deadline = time.monotonic() + (deadline_s if deadline_s is not None else self.settings.gemini_deadline_s)
         for model in models:
-            if time.monotonic() > deadline:
+            if time.monotonic() >= deadline:
                 failures.append("overall time limit reached")
                 break
             if time.monotonic() < self._model_blocked_until.get(model, 0.0) and model != models[-1]:
@@ -325,20 +330,12 @@ class GeminiClient:
             result = self._call_with_retries(model, prompt, system, media, temperature, schema, search, thinking,
                                              failures, deadline, job, models[0], max_output_tokens)
             if result is not None:
-                self.ledger.record(job=job, model=result.model, requested_model=models[0], tokens=result.tokens,
-                                   latency_ms=result.latency_ms, queue_ms=result.queue_ms, attempt=result.attempt,
-                                   fallback=result.model != models[0], grounded=search, sources=len(result.sources))
                 self._record(result=result, first_model=models[0])
-                self._cache_write(
-                    key,
-                    {
-                        "text": result.text,
-                        "model": result.model,
-                        "latency_ms": result.latency_ms,
-                        "sources": result.sources,
-                        "search_queries": result.search_queries,
-                    },
-                )
+                if key is not None:
+                    self._cache_write(key, {
+                        "text": result.text, "model": result.model, "latency_ms": result.latency_ms,
+                        "sources": result.sources, "search_queries": result.search_queries,
+                    })
                 return result
         self._record(error=True)
         real = [f for f in failures if "skipped" not in f]
@@ -369,25 +366,48 @@ class GeminiClient:
 
         attempts = max(1, self.settings.gemini_max_attempts)
         for attempt in range(1, attempts + 1):
-            if time.monotonic() > deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                failures.append("overall time limit reached")
                 return None
             queued = time.perf_counter()
             queue_ms = 0
+            tokens: dict[str, int] = {}
+            if not self._slots.acquire(timeout=remaining):
+                failures.append("overall time limit reached in queue")
+                self.ledger.record(job=job, model=model, requested_model=first_model, attempt=attempt,
+                                   queue_ms=int((time.perf_counter() - queued) * 1000),
+                                   error_code="queue_timeout", grounded=search)
+                return None
             try:
-                with self._slots:  # per-process concurrency cap: a burst waits here instead of hitting the quota
+                try:
                     started = time.perf_counter()
                     queue_ms = int((started - queued) * 1000)
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        failures.append("overall time limit reached in queue")
+                        return None
+                    self._check_budget(job, first_model)  # A previous attempt or queued peer may have spent it.
                     out = self._once(model, prompt, system, media, temperature, schema, search, thinking,
-                                     timeout_s=deadline - time.monotonic(), max_output_tokens=max_output_tokens)
+                                     timeout_s=remaining, max_output_tokens=max_output_tokens)
                     text, sources, queries = out[0], out[1], out[2]
                     tokens = out[3] if len(out) > 3 else {}
-                latency = int((time.perf_counter() - started) * 1000)
-                if not text.strip():
-                    raise ValueError("empty response")
+                    latency = int((time.perf_counter() - started) * 1000)
+                    if not text.strip():
+                        raise ValueError("empty response")
+                    if schema is not None:
+                        schema.model_validate(parse_json_text(text))
+                    self.ledger.record(job=job, model=model, requested_model=first_model, tokens=tokens,
+                                       latency_ms=latency, queue_ms=queue_ms, attempt=attempt,
+                                       fallback=model != first_model, grounded=search, sources=len(sources))
+                finally:
+                    self._slots.release()
                 log.info("gemini ok job=%s model=%s attempt=%d latency_ms=%d tokens=%s", job, model, attempt, latency,
                          tokens.get("total_tokens"))
                 return GeminiResult(text=text, model=model, latency_ms=latency, sources=sources, search_queries=queries,
                                     tokens=tokens, queue_ms=queue_ms, attempt=attempt)
+            except BudgetExceeded:
+                raise
             except errors.APIError as exc:
                 code = int(getattr(exc, "code", 0) or 0)
                 failures.append(f"{model} HTTP {code}")
@@ -418,8 +438,10 @@ class GeminiClient:
             except Exception as exc:  # timeouts, connection resets, empty bodies
                 failures.append(f"{model} {type(exc).__name__}")
                 self.ledger.record(job=job, model=model, requested_model=first_model, attempt=attempt,
-                                   queue_ms=queue_ms, error_code=type(exc).__name__, grounded=search)
+                                   queue_ms=queue_ms, error_code=type(exc).__name__, grounded=search, tokens=tokens)
                 log.warning("gemini failure model=%s attempt=%d type=%s", model, attempt, type(exc).__name__)
+                if tokens:
+                    self._check_budget(job, first_model)
                 if "Timeout" in type(exc).__name__:
                     return None  # a model that is this slow will not recover on retry: try the next one
             if attempt < attempts:
@@ -467,8 +489,8 @@ class GeminiClient:
                                                       types.MediaResolution.MEDIA_RESOLUTION_UNSPECIFIED)
         if timeout_s is not None:
             # Never wait longer than the request's remaining budget (and never longer than the client default).
-            budget = max(1.0, min(timeout_s, self.settings.gemini_timeout_s))
-            config_args["http_options"] = types.HttpOptions(timeout=int(budget * 1000))
+            budget = min(timeout_s, self.settings.gemini_timeout_s)
+            config_args["http_options"] = types.HttpOptions(timeout=max(1, int(budget * 1000)))
         response = self._sdk().models.generate_content(
             model=model, contents=parts, config=types.GenerateContentConfig(**config_args)
         )

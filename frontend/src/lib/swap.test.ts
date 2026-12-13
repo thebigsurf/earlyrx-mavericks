@@ -77,6 +77,12 @@ describe("applySwap", () => {
     });
     expect(swapAnswer(ors)).toBe(out.clarification.answer);
   });
+  it("turns the swapped line green only when its count was said", () => {
+    const unsaid = { ...line("ORS", "SKU0021", 1), status: "uncertain" as const, reason: "Quantity was not stated; 1 is assumed." };
+    const held = { ...line("ORS pachaas", "SKU0021", 50), status: "uncertain" as const, reason: "Check which one is meant." };
+    expect(applySwap([line("dolo", "SKU0001", 10), unsaid], { ...ors, to_qty: 0 })!.lines[1]).toMatchObject({ sku_id: "SKU0022", qty: 1, status: "uncertain" });
+    expect(applySwap([line("dolo", "SKU0001", 10), held], ors)!.lines[1]).toMatchObject({ qty: 50, status: "matched" });
+  });
   it("does nothing once the slip has changed under it", () => {
     expect(applySwap([line("dolo", "SKU0001", 10)], ors)).toBeNull();
     expect(applySwap([line("a", "SKU0001", 1), line("ORS", "SKU0099", 50)], ors)).toBeNull();

@@ -5,7 +5,8 @@ moving average tested against the mean of a 28-day baseline that ends 2 days bef
 smoothing weights: 0.4 for a gradual rise and 0.9 for a sudden one. The larger test statistic is compared with a
 Student-t: p < 0.01 is red, p < 0.05 yellow, otherwise blue, and grey when there are fewer than 11 baseline days.
 
-A small Student-t is computed here so the server needs no SciPy.
+Method as described by CDCgov/pynssp's detectors/ewma.py (alert_ewma, ewma_loop; Apache-2.0) and its R parent Rnssp.
+Re-implemented here from that description, with a small Student-t so the server needs no SciPy.
 """
 
 from __future__ import annotations

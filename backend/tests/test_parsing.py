@@ -89,10 +89,9 @@ def test_offline_text_order_end_to_end(fixture_ctx: AppContext) -> None:
     assert all(ln.qty for ln in parsed.lines)
 
 
-def test_offline_unknown_media_returns_key_guidance(fixture_ctx: AppContext) -> None:
-    with pytest.raises(BadRequest, match="Voice AI key not set.*Type the order"):
-        parse_order(fixture_ctx.gemini, fixture_ctx.catalogue, CHEMIST,
-                    upload=Upload(b"OggS" + b"zz" * 8, "mystery.ogg"))
+def test_offline_unknown_media_returns_empty_with_a_note(fixture_ctx: AppContext) -> None:
+    parsed = parse_order(fixture_ctx.gemini, fixture_ctx.catalogue, CHEMIST, upload=Upload(b"OggS" + b"zz" * 8, "mystery.ogg"))
+    assert parsed.lines == [] and "not one of the bundled samples" in parsed.notes
 
 
 def test_offline_expected_hint_is_used_and_still_validated(fixture_ctx: AppContext) -> None:

@@ -14,15 +14,16 @@ are people acting in the app. The two are never subtracted from each other.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from .models import Timeliness, TimeStep
 
 TARGETS = {"detect": 7, "notify": 1, "respond": 7}
 
 
-def _days(a: datetime, b: datetime) -> float:
-    return max(0.0, round((b - a).total_seconds() / 86400, 1)) + 0.0  # + 0.0 turns -0.0 into 0.0
+def _utc(value: datetime) -> datetime:
+    """Keep naive UTC wall times for the existing response format."""
+    return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
 
 
 def _parse(ts: str | None) -> datetime | None:
@@ -32,7 +33,7 @@ def _parse(ts: str | None) -> datetime | None:
         out = datetime.fromisoformat(ts)
     except ValueError:
         return None
-    return out.replace(tzinfo=None) if out.tzinfo else out
+    return _utc(out)
 
 
 def _step(key: str, label: str, start: datetime | None, end: datetime | None, now: datetime,
@@ -40,15 +41,12 @@ def _step(key: str, label: str, start: datetime | None, end: datetime | None, no
     target = TARGETS[key]
     if start is None:
         return TimeStep(key=key, label=label, target_days=target, status="waiting", start=start_label, end=end_label)
-    if end is None:
-        elapsed = _days(start, now)
-        return TimeStep(key=key, label=label, target_days=target, days=elapsed,
-                        status="late" if elapsed > target else "running", start=start_label, end=end_label,
-                        started_at=start.isoformat(timespec="minutes"))
-    days = max(0.0, _days(start, end))
-    return TimeStep(key=key, label=label, target_days=target, days=days, status="met" if days <= target else "missed",
+    elapsed = max(timedelta(0), (end or now) - start)
+    late = elapsed > timedelta(days=target)  # round for display only
+    status = ("missed" if late else "met") if end else ("late" if late else "running")
+    return TimeStep(key=key, label=label, target_days=target, days=round(elapsed / timedelta(days=1), 1), status=status,
                     start=start_label, end=end_label, started_at=start.isoformat(timespec="minutes"),
-                    ended_at=end.isoformat(timespec="minutes"))
+                    ended_at=end.isoformat(timespec="minutes") if end else "")
 
 
 def timeliness(started: date, detected: date | None, seen_at: str | None, approved_at: str | None,
@@ -57,6 +55,7 @@ def timeliness(started: date, detected: date | None, seen_at: str | None, approv
                 datetime.combine(detected, datetime.min.time()) if detected else None,
                 datetime.combine(detected or started, datetime.min.time()),
                 "first rise in orders", "EarlyRx alert")
+    now = _utc(now)
     seen, approved, responded = _parse(seen_at), _parse(approved_at), _parse(responded_at)
     notify = _step("notify", "Notify", seen, approved, now, "alert shown", "officer approved an action")
     respond = _step("respond", "Respond", approved, responded if approved and responded and responded >= approved else None,

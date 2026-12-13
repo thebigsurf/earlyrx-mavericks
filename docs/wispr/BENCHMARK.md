@@ -7,7 +7,7 @@ What this measures: the keyless path. A spoken order, as the browser's speech re
 - Lines that must be asked back, not shown as settled: 8
 - Average time per order: 104 ms on a laptop
 
-Re-run: `cd backend && python -m tests.benchmark_orders --write`. `tests/test_round2_voice.py` fails if the score drops.
+These numbers are from the 1 Dec build. This build is measured by `cd backend && python -m tests.eval_offline` (and `--noise`).
 
 ## How it is scored
 

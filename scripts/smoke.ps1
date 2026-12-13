@@ -23,9 +23,10 @@ try {
     if ($page -notmatch "<title>[^<]*EarlyRx") { throw "/ did not return the EarlyRx page" }
     Write-Host "OK: / serves the EarlyRx app"
 
-    Write-Host "4/5 Provider status..."
-    $s = Invoke-RestMethod "$base/api/status"
-    $s.providers | Format-Table name, state, detail -AutoSize
+    Write-Host "4/5 Reader and voice in use..."
+    $s = Invoke-RestMethod "$base/api/health"
+    if (-not $s.speech) { throw "/api/health does not say which voice speaks" }
+    Write-Host ("OK: offline reader = {0}, speech = {1}" -f $s.offline, $s.speech)
 
     Write-Host "5/5 One spoken-style order, read offline..."
     $chemists = Invoke-RestMethod "$base/api/chemists"

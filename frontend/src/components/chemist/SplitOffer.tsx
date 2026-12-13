@@ -9,12 +9,18 @@ import { Button } from "../ui/Button";
  * saying "baant do".
  */
 export function SplitOffer({ plan, disabled, onSend }: { plan: SplitPlan; disabled?: boolean; onSend: () => void }) {
-  const home = plan.parts.find((p) => !p.simulated) ?? plan.parts[0];
-  const homeName = home?.short_name ?? "your distributor";
+  const home = plan.parts.find((p) => !p.simulated);
+  const homeName = home?.short_name ?? "your usual distributor";
+  // The usual distributor has none of it: the whole order goes to one other distributor.
+  const moveAll = !home && plan.parts.length === 1 ? plan.parts[0] : null;
   const short = plan.lines_moved_for_stock;
   const overCredit = plan.parts.some((p) => p.over_credit);
-  const headline =
-    short > 0
+  const unfilled = plan.unfilled.length;
+  const headline = moveAll
+    ? unfilled
+      ? `Your usual distributor can't fill this. ${moveAll.short_name} has part of it. Send that there?`
+      : `Your usual distributor can't fill this. ${moveAll.short_name} has it all. Send it there?`
+    : short > 0
       ? `${homeName} is short of ${short} ${short === 1 ? "item" : "items"}. Split the order?`
       : `Split it and save ${rupees(plan.saving_rs)}?`;
 
@@ -26,8 +32,8 @@ export function SplitOffer({ plan, disabled, onSend }: { plan: SplitPlan; disabl
           {headline}
         </h3>
         <p className="m-0 text-sm text-muted">
-          {short > 0 && plan.saving_rs >= 1 ? `It also saves ${rupees(plan.saving_rs)}. ` : ""}Each part goes to one of your distributors, within your
-          credit with it.
+          {short > 0 && plan.saving_rs >= 1 ? `It also saves ${rupees(plan.saving_rs)}. ` : ""}
+          {moveAll ? `It goes to ${moveAll.short_name}, within your credit with it.` : "Each part goes to one of your distributors, within your credit with it."}
         </p>
       </header>
 
@@ -84,7 +90,15 @@ export function SplitOffer({ plan, disabled, onSend }: { plan: SplitPlan; disabl
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button variant="secondary" onClick={onSend} disabled={disabled} icon={<Split size={16} aria-hidden="true" />}>
-              Send split <span lang="hi">· बाँट कर भेजें</span>
+              {moveAll ? (
+                <>
+                  Send to {moveAll.short_name} <span lang="hi">· वहाँ भेजें</span>
+                </>
+              ) : (
+                <>
+                  Send split <span lang="hi">· बाँट कर भेजें</span>
+                </>
+              )}
             </Button>
             <span className="text-sm text-muted">
               Or say <span lang="hi">“baant do”</span>.

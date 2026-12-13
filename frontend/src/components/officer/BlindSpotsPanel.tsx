@@ -1,22 +1,24 @@
 import { EyeOff } from "lucide-react";
 import { useState } from "react";
 import type { BlindSpot, BlindSpots } from "../../types";
+import { Capped, StatTile } from "./Layout";
 
 function Group({ title, items, hint }: { title: string; items: BlindSpot[]; hint: string }) {
   if (items.length === 0) return null;
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <p className="m-0 text-sm font-semibold">{title} <span className="font-normal text-muted">· {hint}</span></p>
-      <ul className="m-0 list-none space-y-1 p-0 text-sm">
-        {items.map((s) => (
-          <li key={`${s.kind}-${s.id}`} className="flex flex-wrap justify-between gap-x-3">
-            <span>
+      <Capped
+        className="m-0 grid list-none gap-1.5 p-0 text-sm sm:grid-cols-2"
+        items={items.map((s) => (
+          <li key={`${s.kind}-${s.id}`} className="rounded-md border border-border bg-bg px-2.5 py-1.5">
+            <span className="block">
               {s.name} <span className="text-muted">{s.kind === "no_asha" ? s.pin : `${s.area} (${s.pin})`}</span>
             </span>
-            <span className="text-muted">{s.why}</span>
+            <span className="block text-xs text-muted">{s.why}</span>
           </li>
         ))}
-      </ul>
+      />
     </div>
   );
 }
@@ -35,9 +37,17 @@ export function BlindSpotsPanel({ spots }: { spots: BlindSpots }) {
       </div>
       {any && (
         <>
-          <Group title="Regular shops gone quiet" hint="ask the salesman to call" items={spots.silent_chemists} />
-          <Group title="ASHAs without a recent report" hint="check in with them" items={spots.silent_ashas} />
-          <Group title="No ASHA here" hint="nobody can check on the ground" items={spots.no_asha} />
+          <dl aria-label="Blind spots by kind" className="m-0 grid grid-cols-2 gap-2 md:grid-cols-4">
+            <StatTile label="Regular shops gone quiet" value={spots.silent_chemists.length} />
+            <StatTile label="ASHAs without a recent report" value={spots.silent_ashas.length} />
+            <StatTile label="No ASHA here" value={spots.no_asha.length} />
+            <StatTile label="Shops we cannot see" value={spots.not_customers.length} />
+          </dl>
+          <div className="grid items-start gap-x-6 gap-y-3 lg:grid-cols-2">
+            <Group title="Regular shops gone quiet" hint="ask the salesman to call" items={spots.silent_chemists} />
+            <Group title="ASHAs without a recent report" hint="check in with them" items={spots.silent_ashas} />
+            <Group title="No ASHA here" hint="nobody can check on the ground; left off the ASHA visit list" items={spots.no_asha} />
+          </div>
           {spots.not_customers.length > 0 && (
             <div className="space-y-1">
               <button type="button" onClick={() => setShowInvisible((v) => !v)} aria-expanded={showInvisible}

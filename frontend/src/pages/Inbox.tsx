@@ -1,6 +1,6 @@
 import { MessageSquareDashed } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useUser } from "../lib/AuthContext";
 import { MessageList, type ListMessage, type StatusFilter } from "../components/inbox/MessageList";
@@ -9,7 +9,7 @@ import { OrderWorkspace, type WorkspaceMessage } from "../components/inbox/Order
 import { EmptyState, Skeleton } from "../components/ui/States";
 import { useToast } from "../components/ui/Toast";
 import { readStored, writeStored } from "../lib/format";
-import { toApiError, useAsync, useDocumentTitle, useMediaQuery } from "../lib/hooks";
+import { toApiError, useAsync, useDocumentTitle, useMediaQuery, usePolling } from "../lib/hooks";
 import { addedLine, editableFromRecord, needsCheck, toEditable, type EditableLine, type Work } from "../lib/order";
 import type { CatalogueItem, InboxMessage, MessageType } from "../types";
 
@@ -34,18 +34,26 @@ function emptyWork(): Work {
 export function Inbox() {
   useDocumentTitle("Inbox");
   const toast = useToast();
+  const navigate = useNavigate();
   const wide = useMediaQuery("(min-width: 1024px)");
   const [params, setParams] = useSearchParams();
   const selectedId = params.get("msg");
 
   const inbox = useAsync((s) => api.inbox(s), []);
   const orders = useAsync((s) => api.orders(s), []);
+  // An order sent from a counter while this screen is open shows up by itself; what is on screen stays meanwhile.
+  usePolling(() => {
+    inbox.reload();
+    orders.reload();
+  }, 5000);
 
   const [local, setLocal] = useState<LocalMessage[]>([]);
   const [work, setWork] = useState<Record<string, Work>>({});
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [newOpen, setNewOpen] = useState(false);
   const [approving, setApproving] = useState(false);
+  const saving = useRef(false);
+  const uploadedUrls = useRef(new Set<string>());
   const user = useUser();
   const isFounder = user.roleId === "founder";
   const approverList = isFounder ? APPROVERS : [user.approverLabel];
@@ -166,9 +174,8 @@ export function Inbox() {
     const server = serverMessages.find((m) => m.id === selectedId);
     if (!server) return;
     if (server.status === "approved") {
-      // Wait for the approved orders, but not forever: if they fail to load, show what was read from the message.
-      if (!orders.data && !orders.error) return;
-      const order = orders.data?.find((o) => o.message_id === server.id);
+      if (!orders.data) return;
+      const order = orders.data.find((o) => o.message_id === server.id);
       started.current.add(selectedId);
       setWork((cur) => ({
         ...cur,
@@ -181,6 +188,7 @@ export function Inbox() {
           startedAt: Date.now(),
           approvedBy: order?.approved_by,
           approvedAt: order?.created_at,
+          orderId: order?.order_id,
         },
       }));
       return;
@@ -195,11 +203,12 @@ export function Inbox() {
     } else {
       void runParse(selectedId);
     }
-  }, [selectedId, local, serverMessages, orders.data, orders.error, runParse]);
+  }, [selectedId, local, serverMessages, orders.data, runParse]);
 
   const onNewMessage = (m: NewMessage): void => {
     const id = `local-${Date.now().toString(36)}`;
     const blobUrl = m.blob ? URL.createObjectURL(m.blob) : undefined;
+    if (blobUrl) uploadedUrls.current.add(blobUrl);
     setLocal((cur) => [
       ...cur,
       { id, chemist_id: m.chemistId, received_at: new Date().toISOString(), type: m.type, text: m.text, blob: m.blob, fileName: m.fileName, blobUrl },
@@ -207,14 +216,14 @@ export function Inbox() {
     select(id);
   };
 
-  useEffect(
-    () => () => {
-      // Local uploads live only for this visit; release the object URLs when leaving.
-      local.forEach((m) => m.blobUrl && URL.revokeObjectURL(m.blobUrl));
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  useEffect(() => {
+    const urls = uploadedUrls.current;
+    return () => {
+      currentMsg.current = null;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
 
   const selectedLocal = local.find((m) => m.id === selectedId);
   const selectedServer = serverMessages.find((m) => m.id === selectedId);
@@ -243,12 +252,12 @@ export function Inbox() {
       : null;
 
   const updateLine = (fn: (l: EditableLine) => EditableLine, key: string): void => {
-    if (!selectedId) return;
+    if (!selectedId || saving.current || selectedWork?.phase !== "ready") return;
     patchWork(selectedId, (w) => ({ ...w, lines: w.lines.map((l) => (l.key === key ? fn(l) : l)) }));
   };
 
   const addLine = (item: CatalogueItem, qty = 1): void => {
-    if (!selectedId) return;
+    if (!selectedId || saving.current || selectedWork?.phase !== "ready") return;
     patchWork(selectedId, (w) => ({ ...w, lines: [...w.lines, addedLine(item, qty)] }));
   };
 
@@ -261,11 +270,12 @@ export function Inbox() {
   };
 
   const approve = async (): Promise<void> => {
-    if (!selectedId || !selectedWork || !workspaceMessage) return;
+    if (saving.current || !selectedId || selectedWork?.phase !== "ready" || !workspaceMessage) return;
+    saving.current = true;
     const final = selectedWork.lines.filter((l) => l.resolution !== "removed" && l.resolution !== "not_available");
     setApproving(true);
     try {
-      await api.saveOrder({
+      const saved = await api.saveOrder({
         chemist_id: workspaceMessage.chemist_id,
         message_id: workspaceMessage.local ? null : workspaceMessage.id,
         lines: final.map((l) => l.line),
@@ -278,10 +288,26 @@ export function Inbox() {
         lines: editableFromRecord(final.map((l) => l.line)),
         approvedBy: approver,
         approvedAt: new Date().toISOString(),
+        orderId: saved.order_id,
       }));
-      // The order stays on screen with its Approved stamp; the clerk moves on from the list when ready.
+      toast.show("success", `Order saved. Logged as approved by ${approver}.`, {
+        label: "View in audit log",
+        onClick: () => {
+          const q = new URLSearchParams(window.location.search);
+          q.set("view", "audit");
+          navigate({ search: q.toString() });
+        },
+      });
       orders.reload();
       inbox.reload();
+      const approvedId = selectedId;
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      window.setTimeout(
+        () => {
+          if (currentMsg.current === approvedId) goToNext(approvedId);
+        },
+        reduce ? 600 : 1500,
+      );
     } catch (err) {
       const e = toApiError(err);
       toast.show(
@@ -289,6 +315,7 @@ export function Inbox() {
         e instanceof ApiError && e.status === 409 ? "This message already has an approved order." : `Could not save the order. ${e.message}`,
       );
     } finally {
+      saving.current = false;
       setApproving(false);
     }
   };
@@ -305,13 +332,13 @@ export function Inbox() {
   const showDetail = wide || Boolean(selectedId);
 
   return (
-    <div className="mx-auto max-w-[1440px] lg:grid lg:h-[calc(100dvh-var(--shell-h))] lg:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="mx-auto max-w-[1440px] lg:grid lg:h-[calc(100dvh-var(--shell-h))] lg:grid-cols-[288px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] min-[1440px]:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[340px_minmax(0,1fr)]">
       {showList && (
-        <div className="min-h-[60dvh] border-border lg:h-full lg:min-h-0 lg:border-r">
+        <div className="h-[calc(100dvh-var(--shell-h)-var(--bottom-chrome,0px))] min-h-[20rem] border-border lg:h-full lg:min-h-0 lg:border-r">
           <h1 className="sr-only">Inbox</h1>
           <MessageList
             messages={messages}
-            loading={inbox.loading}
+            loading={inbox.loading && !inbox.data}
             error={inbox.error}
             onRetry={inbox.reload}
             selectedId={selectedId}
@@ -338,7 +365,6 @@ export function Inbox() {
               onDismissNA={(t) => selectedId && patchWork(selectedId, (w) => ({ ...w, dismissedNA: [...w.dismissedNA, t] }))}
               onReread={() => selectedId && void runParse(selectedId)}
               onManual={() => selectedId && patchWork(selectedId, (w) => ({ ...w, phase: "ready", lines: [], parsed: w.parsed, error: null }))}
-              onNext={() => selectedId && goToNext(selectedId)}
               onSkip={() => {
                 const next = messages.find((m) => m.id !== selectedId && m.status === "new");
                 if (next) select(next.id);
@@ -347,7 +373,7 @@ export function Inbox() {
               onApprove={() => void approve()}
               onBack={wide ? undefined : () => select(null)}
             />
-          ) : selectedId && !selectedServer && !selectedLocal && !inbox.loading ? (
+          ) : selectedId && !selectedServer && !selectedLocal && !(inbox.loading && !inbox.data) ? (
             <EmptyState icon={MessageSquareDashed} title="We could not find that message" body="Pick one from the list." />
           ) : selectedId ? (
             <div aria-busy="true" className="space-y-3 p-5">
